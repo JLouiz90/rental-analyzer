@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: rentlens-demo
+    runtime: python
+    plan: free
+    buildCommand: python -c "print('No external dependencies required')"
+    startCommand: python server.py --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PUBLIC_DEMO
+        value: "true"

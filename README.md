@@ -1,0 +1,65 @@
+# Rental Property Market Analyzer
+
+An interactive rental property underwriting tool that takes a U.S. street address, analyzes **direct comparable rentals** with transparent physical and proximity adjustments, combines local **US Census ACS** neighborhood data, and tells you whether the property is worth buying as a rental.
+
+Zero external Python packages required (runs purely on the Python 3.10+ standard library).
+
+## Quick Start
+
+### Web Dashboard (recommended)
+Double-click `start.bat`, or run:
+
+```powershell
+python server.py --open
+```
+
+Then open **http://127.0.0.1:8765**.
+
+## Publish a Public Demo on Render
+
+This project includes a `render.yaml` Blueprint for a shareable demo:
+
+1. Push the project to a GitHub repository (it can be private).
+2. In Render, choose **New → Blueprint**, connect the repository, and deploy.
+3. Share the generated `onrender.com` URL with testers.
+
+The Blueprint enables `PUBLIC_DEMO`: property details and comps are synthetic, API-key settings and saved-deal endpoints are disabled, and user changes are not saved as shared reports. Address lookup may use public Census or OpenStreetMap geocoding, so testers should enter public property addresses rather than private personal information. The free Render service may sleep when idle, so the first visit can take a little longer.
+
+The root `.gitignore` excludes the local database, virtual environment, and `.env` files; keep API keys and local data out of the repository.
+
+### Command Line (CLI)
+
+```powershell
+python cli.py "5500 Grand Lake Dr, San Antonio, TX 78244" --price 245000
+python cli.py "6124 N College Ave, Indianapolis, IN 46220" --price 210000 --down 20 --rate 6.5
+python cli.py "123 Main St, Columbus, OH 43202" --comps-csv my_comps.csv
+```
+
+## Live Data vs Demo Mode
+
+1. **Out of the box (no key required):**
+   - Uses the free **US Census Geocoder & ACS 5-Year API** for coordinates, median gross rent, median home value, median household income, renter share, and rental vacancy rate.
+   - Generates **clearly labeled sample direct comps** anchored to the local Census market baseline so you can immediately explore the full workflow.
+2. **Add your own real comps (no key required):**
+   - Click **+ Add Comp** or **Import CSV** to paste real active/leased comps from Zillow, Redfin, or Apartments.com. The similarity-weighted comp adjustment engine recalculates rent, cash flow, DSCR, and your Buy/Pass verdict instantly.
+3. **Live RentCast API (real property records + direct rental & sale comps):**
+   - Open **Settings** in the app (or set `RENTCAST_API_KEY` environment variable) and enter a [RentCast](https://www.rentcast.io/api) API key (free tier includes 50 calls/month).
+   - Responses are **cached locally** in `data/rental_analyzer.db` so tweaking financing terms, filters, or comp adjustments never burns extra API calls.
+
+## How Direct Comp Valuation Works
+
+Every comparable rental is evaluated with:
+- **Similarity Score (0–100%):** Weighted by distance (exponential decay), bedroom match, bathroom match, square footage match, property type match, listing recency, and year built (blended with RentCast's correlation score when live).
+- **Transparent Dollar Adjustments:** Each comp is normalized to the subject property using market-scaled (and editable) adjustments for **beds, baths, sq ft, property type, and age**, capped at ±35% of listed rent.
+- **Outlier Detection:** IQR/median fence automatically flags extreme high/low outliers without deleting them (you can toggle any comp in or out).
+- **Confidence Score (0–100):** Reflects active sample size, average similarity, average distance, pricing dispersion, and recency.
+- **Target Rent:** 75% similarity²-weighted adjusted rent + 25% median adjusted rent, alongside Conservative (P25) and Optimistic (P75) sensitivity bands.
+
+## Investment Metrics Calculated
+
+- Monthly & Annual Cash Flow, NOI, Cap Rate, Cash-on-Cash Return
+- DSCR (Gross Rent / PITIA and NOI / P&I)
+- GRM, 1% Rule check, Break-Even Occupancy, Operating Expense Ratio
+- **Max Allowable Offer (MAO)** for breakeven, target Cash-on-Cash, target DSCR, and 1% Rule
+- **10-Year Wealth Projection** (appreciation, rent growth, expense inflation, loan paydown, equity, cumulative cash flow, total ROI)
+- **Buy / Consider / Caution / Pass Verdict (0–100)** with pros, risks, and score breakdown

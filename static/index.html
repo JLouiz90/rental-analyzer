@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RentLens — Rental Property Market &amp; Comp Analyzer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5" />
+            <path d="M5 9.5V20h14V9.5" />
+            <path d="M9 20v-6h6v6" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">RentLens</div>
+          <div class="brand-sub">Direct-Comp Rental Underwriting</div>
+        </div>
+      </div>
+
+      <form id="searchForm" class="search-bar" autocomplete="off">
+        <div class="search-input-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input id="addressInput" type="text" placeholder="Enter street address, city, state ZIP (e.g. 5500 Grand Lake Dr, San Antonio, TX 78244)" />
+        </div>
+        <div class="search-price-wrap">
+          <span class="prefix">$</span>
+          <input id="priceInput" type="number" step="1000" min="0" placeholder="Price (optional)" title="Purchase price override" />
+        </div>
+        <button id="analyzeBtn" type="submit" class="btn btn-primary">
+          <span class="btn-label">Analyze</span>
+        </button>
+      </form>
+
+      <div class="topbar-actions">
+        <span id="dataModePill" class="pill pill-muted" title="Current data provider status">Ready</span>
+        <button id="savedBtn" class="btn btn-ghost" type="button" title="Saved analyses">Saved</button>
+        <button id="settingsBtn" class="btn btn-ghost" type="button" title="API Keys & Defaults">Settings</button>
+        <button id="themeBtn" class="btn btn-icon" type="button" title="Toggle dark/light theme" aria-label="Toggle theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Empty / Welcome State -->
+    <section id="welcomeState" class="welcome">
+      <div class="welcome-card">
+        <h1>Should you buy this property to rent?</h1>
+        <p id="welcomeLead" class="welcome-lead">
+          Enter any U.S. property address to pull neighborhood context, evaluate <strong>direct comparable rentals</strong> with transparent bed/bath/sq&nbsp;ft/distance adjustments, and underwrite real cash flow, DSCR, Cap Rate, and 10-year returns.
+        </p>
+
+        <div class="example-chips">
+          <span class="chips-label">Try a demo market (sample data):</span>
+          <button type="button" class="chip" data-addr="5500 Grand Lake Dr, San Antonio, TX 78244" data-price="239000">San Antonio, TX ($239k)</button>
+          <button type="button" class="chip" data-addr="6124 N College Ave, Indianapolis, IN 46220" data-price="209000">Indianapolis, IN ($209k)</button>
+          <button type="button" class="chip" data-addr="412 E Como Ave, Columbus, OH 43202" data-price="295000">Columbus, OH ($295k)</button>
+          <button type="button" class="chip" data-addr="2108 S 3rd St, Austin, TX 78704" data-price="595000">Austin, TX ($595k)</button>
+        </div>
+
+        <div class="welcome-grid">
+          <div class="welcome-feature">
+            <div class="wf-title">Direct Comp Engine</div>
+            <p>Scores every nearby rental by proximity, beds/baths, sq&nbsp;ft, type, and recency — with editable dollar adjustments and outlier detection.</p>
+          </div>
+          <div class="welcome-feature">
+            <div id="dataFeatureTitle" class="wf-title">Live HomeHarvest + Census Built In</div>
+            <p id="dataFeatureText">Pulls real active listings, tax bills, HOA, insurance, direct rental comps, and sold comps automatically with <strong>no API key required</strong>. Optional RentCast key also supported.</p>
+          </div>
+          <div class="welcome-feature">
+            <div class="wf-title">Full Deal Underwriting</div>
+            <p>Calculates NOI, Cash Flow, CoC, DSCR, Break-Even Occupancy, Max Allowable Offer, sensitivity matrix, and 10-year wealth projections.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <div id="loadingBanner" class="loading-banner hidden">
+      <div class="spinner"></div>
+      <span id="loadingText">Analyzing address, pulling market context, and scoring direct rental comps...</span>
+    </div>
+
+    <!-- Error Banner -->
+    <div id="errorBanner" class="alert alert-error hidden"></div>
+
+    <!-- Report Content -->
+    <div id="reportRoot" class="hidden">
+      <!-- Notices Banner -->
+      <div id="noticesBar" class="notices-bar hidden"></div>
+
+      <!-- Verdict Hero Banner -->
+      <section class="hero-card">
+        <div class="hero-left">
+          <div class="hero-meta-row">
+            <span id="verdictBadge" class="verdict-badge">—</span>
+            <span id="heroSourceTag" class="tag">—</span>
+          </div>
+          <h1 id="heroAddress" class="hero-address">—</h1>
+          <div id="heroSpecs" class="hero-specs">—</div>
+          <p id="heroSummary" class="hero-summary">—</p>
+          <div class="hero-actions">
+            <button id="editSubjectBtn" type="button" class="btn btn-sm btn-outline">Edit Property Specs</button>
+            <button id="refreshLiveBtn" type="button" class="btn btn-sm btn-outline">Refresh Live Data</button>
+            <a id="viewSubjectLink" class="btn btn-sm btn-outline hidden" target="_blank" rel="noopener">View Listing ↗</a>
+            <button id="saveReportBtn" type="button" class="btn btn-sm btn-outline">Save Deal</button>
+            <button id="exportCsvBtn" type="button" class="btn btn-sm btn-outline">Export Comps CSV</button>
+            <button id="printBtn" type="button" class="btn btn-sm btn-outline">Print / PDF</button>
+          </div>
+          <div id="heroPhotoWrap" class="hero-photo-wrap hidden">
+            <img id="heroPhoto" alt="Subject property photo" loading="lazy" />
+          </div>
+        </div>
+
+        <div class="hero-gauge-col">
+          <svg id="scoreGauge" width="154" height="154" viewBox="0 0 160 160" aria-label="Deal score gauge"></svg>
+          <div class="gauge-caption">Investment Score</div>
+        </div>
+
+        <div class="hero-kpis">
+          <div class="hkpi">
+            <div class="hkpi-label">Comp-Weighted Rent</div>
+            <div id="kpiRent" class="hkpi-value accent-blue">—</div>
+            <div id="kpiRentRange" class="hkpi-sub">—</div>
+          </div>
+          <div class="hkpi">
+            <div class="hkpi-label">Monthly Cash Flow</div>
+            <div id="kpiCashFlow" class="hkpi-value">—</div>
+            <div id="kpiCashFlowYr" class="hkpi-sub">—</div>
+          </div>
+          <div class="hkpi">
+            <div class="hkpi-label">Cash-on-Cash</div>
+            <div id="kpiCoC" class="hkpi-value">—</div>
+            <div id="kpiCashNeeded" class="hkpi-sub">—</div>
+          </div>
+          <div class="hkpi">
+            <div class="hkpi-label">Cap Rate</div>
+            <div id="kpiCapRate" class="hkpi-value">—</div>
+            <div id="kpiNoi" class="hkpi-sub">—</div>
+          </div>
+          <div class="hkpi">
+            <div class="hkpi-label">DSCR (Rent/PITIA)</div>
+            <div id="kpiDscr" class="hkpi-value">—</div>
+            <div id="kpiOnePct" class="hkpi-sub">—</div>
+          </div>
+          <div class="hkpi">
+            <div class="hkpi-label">Max Offer (Target CoC)</div>
+            <div id="kpiMao" class="hkpi-value">—</div>
+            <div id="kpiPriceDelta" class="hkpi-sub">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Score Breakdown + Pros / Risks -->
+      <section class="grid-3 mt-16">
+        <div class="card">
+          <div class="card-head">
+            <h3>Verdict Score Breakdown</h3>
+          </div>
+          <div id="scoreBreakdown" class="breakdown-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 class="text-green">Why It Works (Strengths)</h3>
+          </div>
+          <ul id="prosList" class="signal-list pros"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3 class="text-amber">Risks &amp; Due Diligence</h3>
+          </div>
+          <ul id="risksList" class="signal-list risks"></ul>
+        </div>
+      </section>
+
+      <!-- Direct Rental Comps Section (Centerpiece) -->
+      <section class="card mt-16">
+        <div class="card-head wrap">
+          <div>
+            <h2>Direct Rental Comps &amp; Adjusted Rent Valuation</h2>
+            <p class="card-sub">Every nearby rental is physically adjusted to match the subject property, weighted by similarity and proximity.</p>
+          </div>
+          <div class="head-actions">
+            <button id="addCompBtn" type="button" class="btn btn-sm btn-primary">+ Add Direct Comp</button>
+            <button id="importCsvBtn" type="button" class="btn btn-sm btn-outline">Import CSV</button>
+          </div>
+        </div>
+
+        <!-- Comp Summary Ribbon -->
+        <div class="comp-summary-grid">
+          <div class="cs-box">
+            <span class="cs-label">Weighted Adjusted Rent</span>
+            <strong id="csWeighted">—</strong>
+            <span id="csBench" class="cs-note"></span>
+          </div>
+          <div class="cs-box">
+            <span class="cs-label">Median Raw vs Adjusted</span>
+            <strong id="csMedians">—</strong>
+            <span id="csPpsf" class="cs-note">—</span>
+          </div>
+          <div class="cs-box">
+            <span class="cs-label">Rent Range (P25–P75)</span>
+            <strong id="csRange">—</strong>
+            <span id="csSpread" class="cs-note">—</span>
+          </div>
+          <div class="cs-box">
+            <span class="cs-label">Comp Confidence</span>
+            <strong id="csConfidence">—</strong>
+            <span id="csActiveCount" class="cs-note">—</span>
+          </div>
+        </div>
+
+        <div class="comp-visual-row">
+          <!-- Interactive Proximity Radar Map -->
+          <div class="radar-panel">
+            <div class="mini-head">
+              <span>Comp Proximity Map</span>
+              <span class="legend">
+                <i class="dot dot-subj"></i>Subject
+                <i class="dot dot-active"></i>Active
+                <i class="dot dot-leased"></i>Leased
+                <i class="dot dot-manual"></i>Manual
+                <i class="dot dot-out"></i>Outlier/Excl
+              </span>
+            </div>
+            <svg id="compRadar" viewBox="0 0 380 280" width="100%" height="260" role="img" aria-label="Direct rental comparable proximity map"></svg>
+            <div id="radarTooltip" class="radar-tooltip hidden"></div>
+          </div>
+
+          <!-- Interactive Comp Filters & Adjustment Tuning -->
+          <div class="comp-controls">
+            <div class="mini-head"><span>Filter &amp; Adjustment Controls</span><button id="resetAdjBtn" type="button" class="link-btn">Auto rates</button></div>
+            <div class="ctrl-grid">
+              <label class="ctrl-field">
+                <span>Max Radius: <strong id="lblRadius">2.0 mi</strong></span>
+                <input id="ctrlRadius" type="range" min="1" max="5" step="1" value="2" />
+              </label>
+              <label class="ctrl-field">
+                <span>Max Listing Age: <strong id="lblDays">180 d</strong></span>
+                <input id="ctrlDays" type="range" min="30" max="365" step="1" value="180" />
+              </label>
+              <label class="ctrl-field">
+                <span>Bedroom Adj ($/bd)</span>
+                <input id="ctrlBedAdj" type="number" step="10" min="0" />
+              </label>
+              <label class="ctrl-field">
+                <span>Bathroom Adj ($/ba)</span>
+                <input id="ctrlBathAdj" type="number" step="10" min="0" />
+              </label>
+              <label class="ctrl-field">
+                <span>SqFt Adj ($/sqft)</span>
+                <input id="ctrlSqftAdj" type="number" step="0.05" min="0" />
+              </label>
+              <label class="ctrl-checkbox">
+                <input id="ctrlIncludeInactive" type="checkbox" checked />
+                <span>Include inactive/older listings</span>
+              </label>
+            </div>
+            <div id="confFactors" class="conf-factors"></div>
+          </div>
+        </div>
+
+        <!-- Direct Comps Table -->
+        <div class="table-wrap mt-12">
+          <table class="data-table" id="compsTable">
+            <thead>
+              <tr>
+                <th class="col-check" title="Include in rent calculation">Use</th>
+                <th>Comparable Property</th>
+                <th>Status</th>
+                <th class="num">Dist</th>
+                <th class="num">Bd / Ba</th>
+                <th class="num">SqFt</th>
+                <th class="num">Age</th>
+                <th class="num">Raw Rent</th>
+                <th>Adjustments (to match Subject)</th>
+                <th class="num">Adjusted Rent</th>
+                <th class="num">$/SF</th>
+                <th class="num">Weight</th>
+                <th class="col-act"></th>
+              </tr>
+            </thead>
+            <tbody id="compsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Underwriting Calculator + Monthly Breakdown -->
+      <section class="grid-2-wide mt-16">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Deal Underwriting Assumptions</h2>
+              <p class="card-sub">Adjust any input — cash flow, DSCR, Cap Rate, MAO, and Verdict update immediately.</p>
+            </div>
+            <span id="taxSourceBadge" class="pill pill-muted">Tax est.</span>
+          </div>
+
+          <div class="input-grid">
+            <label class="field">
+              <span>Purchase Price ($)</span>
+              <input id="inPrice" type="number" step="1000" min="10000" />
+            </label>
+            <label class="field">
+              <span>Rehab / Make-Ready ($) <input class="assumption-value" data-slider="inRehab" type="number" min="0" max="100000" step="any" value="0" /></span>
+              <input id="inRehab" type="range" min="0" max="100000" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>Down Payment (%) <input class="assumption-value" data-slider="inDown" type="number" min="0" max="100" step="any" value="0" /></span>
+              <input id="inDown" type="range" min="0" max="100" step="1" value="0" />
+              <span class="down-payment-amount">
+                <span>Amount ($)</span>
+                <input id="inDownAmount" type="number" min="0" step="1" value="0" aria-label="Down payment amount in dollars" />
+              </span>
+            </label>
+            <label class="field">
+              <span>Interest Rate (%) <input class="assumption-value" data-slider="inRate" type="number" min="0" max="20" step="any" value="6.75" /></span>
+              <input id="inRate" type="range" min="0" max="20" step="1" value="7" />
+            </label>
+            <label class="field">
+              <span>Loan Term <input class="assumption-value" data-slider="inTerm" type="number" min="10" max="40" step="1" value="30" /></span>
+              <input id="inTerm" type="range" min="10" max="40" step="1" value="30" />
+            </label>
+            <label class="field">
+              <span>Closing Costs (%) <input class="assumption-value" data-slider="inClosing" type="number" min="0" max="15" step="any" value="3" /></span>
+              <input id="inClosing" type="range" min="0" max="15" step="1" value="3" />
+            </label>
+            <label class="field">
+              <span>Annual Property Tax Override ($)</span>
+              <input id="inTax" type="number" step="50" min="0" />
+            </label>
+            <label class="field">
+              <span>Property Tax Rate (fallback, %) <input class="assumption-value" data-slider="inTaxRate" type="number" min="0" max="5" step="any" value="1.25" /></span>
+              <input id="inTaxRate" type="range" min="0" max="5" step="1" value="1" />
+            </label>
+            <label class="field">
+              <span>Annual Insurance ($) <input class="assumption-value" data-slider="inInsurance" type="number" min="0" max="10000" step="any" value="1650" /></span>
+              <input id="inInsurance" type="range" min="0" max="10000" step="1" value="1650" />
+            </label>
+            <label class="field">
+              <span>Monthly HOA ($) <input class="assumption-value" data-slider="inHoa" type="number" min="0" max="2000" step="any" value="0" /></span>
+              <input id="inHoa" type="range" min="0" max="2000" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>Monthly Utilities ($) <input class="assumption-value" data-slider="inUtilities" type="number" min="0" max="1500" step="any" value="0" /></span>
+              <input id="inUtilities" type="range" min="0" max="1500" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>Vacancy Reserve (%) <input class="assumption-value" data-slider="inVacancy" type="number" min="0" max="40" step="any" value="6" /></span>
+              <input id="inVacancy" type="range" min="0" max="40" step="1" value="6" />
+            </label>
+            <label class="field">
+              <span>Maintenance (%) <input class="assumption-value" data-slider="inMaint" type="number" min="0" max="30" step="any" value="6" /></span>
+              <input id="inMaint" type="range" min="0" max="30" step="1" value="6" />
+            </label>
+            <label class="field">
+              <span>CapEx Reserve (%) <input class="assumption-value" data-slider="inCapex" type="number" min="0" max="30" step="any" value="6" /></span>
+              <input id="inCapex" type="range" min="0" max="30" step="1" value="6" />
+            </label>
+            <label class="field">
+              <span>Property Mgmt (%) <input class="assumption-value" data-slider="inMgmt" type="number" min="0" max="25" step="any" value="0" /></span>
+              <input id="inMgmt" type="range" min="0" max="25" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>Selling Costs (%) <input class="assumption-value" data-slider="inSellingCosts" type="number" min="0" max="15" step="any" value="6" /></span>
+              <input id="inSellingCosts" type="range" min="0" max="15" step="1" value="6" />
+            </label>
+            <label class="field">
+              <span>Target CoC (%) <input class="assumption-value" data-slider="inTargetCoc" type="number" min="0" max="30" step="any" value="8" /></span>
+              <input id="inTargetCoc" type="range" min="0" max="30" step="1" value="8" />
+            </label>
+            <label class="field">
+              <span>Target DSCR (x) <input class="assumption-value" data-slider="inTargetDscr" type="number" min="0.8" max="2.5" step="any" value="1.25" /></span>
+              <input id="inTargetDscr" type="range" min="0.8" max="2.5" step="1" value="1.8" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Monthly Cash Flow &amp; P&amp;L</h2>
+          </div>
+
+          <div id="flowBar" class="flow-bar"></div>
+          <div id="pnlTableWrap" class="pnl-list"></div>
+
+          <div class="divider"></div>
+          <h3>Rent Sensitivity Matrix</h3>
+          <div class="table-wrap mt-8">
+            <table class="data-table compact">
+              <thead>
+                <tr>
+                  <th>Scenario</th>
+                  <th class="num">Rent/mo</th>
+                  <th class="num">Cash Flow</th>
+                  <th class="num">CoC</th>
+                  <th class="num">Cap</th>
+                  <th class="num">DSCR</th>
+                </tr>
+              </thead>
+              <tbody id="sensitivityTbody"></tbody>
+            </table>
+          </div>
+
+          <div class="divider"></div>
+          <h3>Max Allowable Offer (MAO)</h3>
+          <div id="maoGrid" class="mao-grid"></div>
+        </div>
+      </section>
+
+      <!-- Neighborhood Context + Sale Comps -->
+      <section class="grid-2 mt-16">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Neighborhood Market Context</h2>
+              <p id="marketGeoLabel" class="card-sub">—</p>
+            </div>
+            <span id="marketSourcePill" class="pill pill-muted">—</span>
+          </div>
+          <div id="marketStatsGrid" class="market-grid"></div>
+          <div id="affordabilityCallout" class="callout mt-12"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Estimated Value &amp; Sale Comps</h2>
+              <p id="valRangeLabel" class="card-sub">—</p>
+            </div>
+          </div>
+          <div id="saleCompsWrap"></div>
+        </div>
+      </section>
+
+      <!-- 10-Year Projection -->
+      <section class="card mt-16">
+        <div class="card-head wrap">
+          <div>
+            <h2>10-Year Wealth &amp; Equity Projection</h2>
+            <p class="card-sub">Models rent compounding, expense inflation, loan paydown, appreciation, and selling costs.</p>
+          </div>
+          <div class="inline-ctrls">
+            <label><span>Appreciation % <input class="assumption-value" data-slider="inApprec" type="number" min="-5" max="15" step="any" value="3.2" /></span><input id="inApprec" type="range" min="-5" max="15" step="1" value="3" /></label>
+            <label><span>Rent Growth % <input class="assumption-value" data-slider="inRentGrowth" type="number" min="-5" max="15" step="any" value="3" /></span><input id="inRentGrowth" type="range" min="-5" max="15" step="1" value="3" /></label>
+            <label><span>Expense Growth % <input class="assumption-value" data-slider="inExpGrowth" type="number" min="0" max="12" step="any" value="2.5" /></span><input id="inExpGrowth" type="range" min="0" max="12" step="1" value="3" /></label>
+          </div>
+        </div>
+        <div class="proj-layout">
+          <svg id="projChart" viewBox="0 0 680 260" width="100%" height="260" role="img" aria-label="10-year cumulative wealth projection chart"></svg>
+          <div id="projSummaryCards" class="proj-summary"></div>
+        </div>
+        <div class="table-wrap mt-12">
+          <table class="data-table compact">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th class="num">Property Value</th>
+                <th class="num">Annual Rent</th>
+                <th class="num">NOI</th>
+                <th class="num">Cash Flow</th>
+                <th class="num">Cum. CF</th>
+                <th class="num">Loan Balance</th>
+                <th class="num">Equity</th>
+                <th class="num">Total Profit*</th>
+                <th class="num">Total ROI</th>
+              </tr>
+            </thead>
+            <tbody id="projTbody"></tbody>
+          </table>
+          <div class="footnote">*Total Profit = Net Equity after selling costs + Cumulative Cash Flow − Total Cash Invested.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal: Add Direct Comp -->
+  <div id="addCompModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="addCompTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="addCompTitle">Add Direct Rental Comp</h3>
+        <button type="button" class="btn-close" data-close>&times;</button>
+      </div>
+      <form id="addCompForm" class="modal-body">
+        <div class="input-grid">
+          <label class="field span-2"><span>Address / Listing Name</span><input name="address" required placeholder="e.g. 5518 Meadow Way" /></label>
+          <label class="field"><span>Monthly Rent ($)</span><input name="rent" type="number" required min="200" step="10" placeholder="1850" /></label>
+          <label class="field"><span>Distance (miles)</span><input name="distance_miles" type="number" step="0.05" min="0" value="0.4" /></label>
+          <label class="field"><span>Bedrooms</span><input name="bedrooms" type="number" step="1" min="0" value="3" /></label>
+          <label class="field"><span>Bathrooms</span><input name="bathrooms" type="number" step="0.5" min="0.5" value="2" /></label>
+          <label class="field"><span>Square Footage</span><input name="square_footage" type="number" step="10" min="200" value="1450" /></label>
+          <label class="field"><span>Property Type</span>
+            <select name="property_type">
+              <option>Single Family</option>
+              <option>Townhouse</option>
+              <option>Condo</option>
+              <option>Multi-Family</option>
+              <option>Apartment</option>
+            </select>
+          </label>
+          <label class="field"><span>Status</span>
+            <select name="status">
+              <option value="Leased">Leased</option>
+              <option value="Active">Active</option>
+              <option value="Manual">Manual</option>
+            </select>
+          </label>
+          <label class="field"><span>Days Old</span><input name="days_old" type="number" min="1" value="14" /></label>
+          <label class="field span-2"><span>Notes / Listing URL</span><input name="notes" placeholder="Optional notes (updated kitchen, garage, Zillow link)" /></label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Add &amp; Recalculate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Import CSV Comps -->
+  <div id="importCsvModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="importCsvTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="importCsvTitle">Import Direct Rental Comps (CSV / TSV)</h3>
+        <button type="button" class="btn-close" data-close>&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="card-sub">Paste comps from a spreadsheet or Zillow/Redfin notes. Supported headers: <code>address, rent, beds, baths, sqft, distance, type, status, days_old, notes</code>.</p>
+        <div class="mb-8 mt-8">
+          <button id="fillSampleCsvBtn" type="button" class="link-btn">Insert example CSV</button>
+          &nbsp;·&nbsp;
+          <label class="link-btn" style="cursor:pointer;">Choose .csv file <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt" hidden /></label>
+        </div>
+        <textarea id="csvTextarea" rows="7" placeholder="address,rent,beds,baths,sqft,distance,status&#10;5512 Woodlake Pkwy,1895,3,2,1510,0.3,Leased"></textarea>
+        <label class="ctrl-checkbox mt-8">
+          <input id="csvReplaceMode" type="checkbox" />
+          <span>Replace existing comps (recommended when importing real comps over sample data)</span>
+        </label>
+        <div id="csvImportErr" class="alert alert-error hidden mt-8"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close>Cancel</button>
+          <button id="doImportCsvBtn" type="button" class="btn btn-primary">Import &amp; Analyze</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Subject Property -->
+  <div id="editSubjectModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editSubjectTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="editSubjectTitle">Edit Subject Property Specs</h3>
+        <button type="button" class="btn-close" data-close>&times;</button>
+      </div>
+      <form id="editSubjectForm" class="modal-body">
+        <div class="input-grid">
+          <label class="field"><span>Property Type</span>
+            <select name="property_type">
+              <option>Single Family</option>
+              <option>Townhouse</option>
+              <option>Condo</option>
+              <option>Multi-Family</option>
+              <option>Apartment</option>
+              <option>Manufactured</option>
+            </select>
+          </label>
+          <label class="field"><span>Year Built</span><input name="year_built" type="number" min="1800" max="2030" /></label>
+          <label class="field"><span>Bedrooms</span><input name="bedrooms" type="number" step="1" min="0" /></label>
+          <label class="field"><span>Bathrooms</span><input name="bathrooms" type="number" step="0.5" min="0.5" /></label>
+          <label class="field"><span>Square Footage</span><input name="square_footage" type="number" step="10" min="200" /></label>
+          <label class="field"><span>Estimated Value ($)</span><input name="estimated_value" type="number" step="1000" min="0" /></label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close>Cancel</button>
+          <button type="submit" class="btn btn-primary">Update &amp; Re-score Comps</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Settings -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="settingsTitle">API Connections &amp; Cache</h3>
+        <button type="button" class="btn-close" data-close>&times;</button>
+      </div>
+      <form id="settingsForm" class="modal-body">
+        <div class="callout info mb-12">
+          <strong>Free live data setup:</strong> Add a <a href="https://www.rentcast.io/api" target="_blank" rel="noopener">RentCast API key</a> (free tier: 50 calls/mo) to pull real public property records, tax bills, estimated value, and <strong>live direct rental &amp; sale comps</strong>. Keys are stored only locally in <code>data/rental_analyzer.db</code>.
+        </div>
+        <label class="field">
+          <span>RentCast API Key <span id="rcKeyStatus" class="tag"></span></span>
+          <input id="rcKeyInput" type="password" placeholder="Paste RentCast X-Api-Key (leave blank to keep current)" autocomplete="off" />
+        </label>
+        <div class="mt-8">
+          <button id="clearRcKeyBtn" type="button" class="link-btn text-red">Remove saved RentCast key</button>
+        </div>
+
+        <div class="divider"></div>
+        <label class="field">
+          <span>US Census API Key (optional) <span id="csKeyStatus" class="tag"></span></span>
+          <input id="csKeyInput" type="password" placeholder="Not required for normal use" autocomplete="off" />
+        </label>
+
+        <div class="divider"></div>
+        <div class="row-between">
+          <div>
+            <strong>Local API Response Cache</strong>
+            <div id="cacheStatsText" class="card-sub">—</div>
+          </div>
+          <button id="clearCacheBtn" type="button" class="btn btn-sm btn-outline">Clear Cache</button>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" data-close>Close</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Saved Analyses -->
+  <div id="savedModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="savedTitle">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-panel modal-wide">
+      <div class="modal-head">
+        <h3 id="savedTitle">Saved Property Analyses</h3>
+        <button type="button" class="btn-close" data-close>&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="savedList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
