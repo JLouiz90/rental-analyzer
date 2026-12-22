@@ -324,7 +324,12 @@
               </span>
             </label>
             <label class="field">
-              <span>Interest Rate (%) <input class="assumption-value" data-slider="inRate" type="number" min="0" max="20" step="any" value="6.75" /></span>
+              <span>Interest Rate (%)</span>
+              <div class="rate-adjust">
+                <button type="button" class="rate-step-btn" data-rate-step="-0.25" aria-label="Decrease interest rate by 0.25 percentage points">-0.25</button>
+                <input class="assumption-value" data-slider="inRate" type="number" min="0" max="20" step="any" value="6.75" />
+                <button type="button" class="rate-step-btn" data-rate-step="0.25" aria-label="Increase interest rate by 0.25 percentage points">+0.25</button>
+              </div>
               <input id="inRate" type="range" min="0" max="20" step="0.25" value="6.75" />
             </label>
             <label class="field">

@@ -456,6 +456,10 @@ html, body {
 .field span { display: flex; justify-content: space-between; gap: 8px; }
 .field output, .inline-ctrls output { color: var(--text); font-weight: 700; }
 .field .assumption-value { width: 86px; min-width: 0; flex: 0 0 86px; padding: 4px 6px; text-align: right; font-size: 12px; }
+.rate-adjust { display: flex; align-items: center; gap: 5px; }
+.rate-adjust .assumption-value { width: auto; flex: 1; }
+.rate-step-btn { flex: 0 0 auto; padding: 4px 7px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.rate-step-btn:hover { border-color: var(--primary); color: var(--primary); }
 .field .down-payment-amount { align-items: center; margin-top: 2px; }
 .field .down-payment-amount > span { display: block; white-space: nowrap; }
 .field .down-payment-amount input { flex: 1; min-width: 0; padding: 5px 8px; text-align: right; }

@@ -967,6 +967,19 @@
     });
   });
 
+  document.querySelectorAll("[data-rate-step]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = exactInputForSlider("inRate");
+      const current = Number(input.value || $("inRate").value);
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const next = Math.round(Math.max(min, Math.min(max, current + Number(button.dataset.rateStep))) * 100) / 100;
+      input.value = next.toFixed(2);
+      $("inRate").value = String(next);
+      scheduleRecompute(140);
+    });
+  });
+
   $("inDownAmount").addEventListener("input", () => {
     if (updateDownPaymentFromAmount()) scheduleRecompute(140);
   });
