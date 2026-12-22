@@ -37,7 +37,9 @@ def print_report(report: dict) -> None:
     print("\n--- DIRECT RENTAL COMP VALUATION ---")
     print(f"Estimated Rent:     {_money(ca['estimated_rent'])}/mo  (Range: {_money(ca['rent_low'])} - {_money(ca['rent_high'])})")
     print(f"Weighted Adjusted:  {_money(ca['weighted_adjusted_rent'])}/mo | Median Raw: {_money(ca['median_raw_rent'])}/mo | $/SqFt: ${ca['rent_per_sqft']:.2f}")
-    print(f"Confidence:         {ca['confidence_score']}/100 ({ca['confidence_label']}) across {ca['active_comp_count']} active comps (avg {ca['avg_distance_miles']:.2f} mi)")
+    avg_distance = ca["avg_distance_miles"]
+    avg_distance_text = f"{avg_distance:.2f} mi" if avg_distance is not None else "unavailable"
+    print(f"Confidence:         {ca['confidence_score']}/100 ({ca['confidence_label']}) across {ca['active_comp_count']} active comps (avg distance {avg_distance_text})")
     print(f"Adjustment Rates:   Bed ${_money(ca['adjustment_rates']['bed_adjustment'])[1:]} | Bath ${_money(ca['adjustment_rates']['bath_adjustment'])[1:]} | SqFt ${ca['adjustment_rates']['sqft_adjustment']:.2f}/sf")
     print()
     print(f"{'Address':<34} {'Dist':>5} {'Bd/Ba':>6} {'SqFt':>6} {'Raw':>7} {'Adj':>7} {'AdjRent':>8} {'Wt%':>5}")
@@ -47,7 +49,9 @@ def print_report(report: dict) -> None:
         bdba = f"{c['bedrooms']:g}/{c['bathrooms']:g}"
         addr = (c["address"][:31] + "...") if len(c["address"]) > 34 else c["address"]
         adj_str = f"{c['total_adjustment']:+.0f}"
-        print(f"{flag}{addr:<33} {c['distance_miles']:>5.2f} {bdba:>6} {c['square_footage']:>6.0f} {_money(c['rent']):>7} {adj_str:>7} {_money(c['adjusted_rent']):>8} {c['weight_pct']:>5.1f}")
+        distance = c["distance_miles"]
+        distance_text = f"{distance:5.2f}" if distance is not None else "  N/A"
+        print(f"{flag}{addr:<33} {distance_text} {bdba:>6} {c['square_footage']:>6.0f} {_money(c['rent']):>7} {adj_str:>7} {_money(c['adjusted_rent']):>8} {c['weight_pct']:>5.1f}")
 
     print("\n--- DEAL UNDERWRITING & RETURNS ---")
     print(f"Purchase Price:     {_money(base['purchase_price'])}  | Cash Needed: {_money(base['total_cash_needed'])}")

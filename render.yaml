@@ -11,3 +11,5 @@ services:
         value: "true"
       - key: PUBLIC_DEMO_LIVE_DATA
         value: "true"
+      - key: CENSUS_API_KEY
+        sync: false

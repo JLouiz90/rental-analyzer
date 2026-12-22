@@ -84,7 +84,7 @@ class RentalComp:
     bathrooms: float
     square_footage: float
     property_type: str = "Single Family"
-    distance_miles: float = 0.0
+    distance_miles: Optional[float] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     year_built: Optional[int] = None
@@ -122,7 +122,7 @@ class SaleComp:
     bathrooms: float
     square_footage: float
     property_type: str = "Single Family"
-    distance_miles: float = 0.0
+    distance_miles: Optional[float] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     year_built: Optional[int] = None

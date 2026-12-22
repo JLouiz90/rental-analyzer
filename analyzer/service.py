@@ -39,7 +39,8 @@ def _coerce_rental_comp(data: dict[str, Any], idx: int = 0) -> RentalComp:
     clean["bedrooms"] = float(clean.get("bedrooms") or 0.0)
     clean["bathrooms"] = float(clean.get("bathrooms") or 0.0)
     clean["square_footage"] = float(clean.get("square_footage") or 0.0)
-    clean["distance_miles"] = float(clean.get("distance_miles") or 0.0)
+    distance = clean.get("distance_miles")
+    clean["distance_miles"] = float(distance) if distance is not None and str(distance).strip() else None
     clean["days_old"] = int(clean.get("days_old") or 14)
     clean["property_type"] = normalize_property_type(clean.get("property_type"))
     return RentalComp(**clean)
@@ -58,7 +59,7 @@ def analyze_address(
     force_demo: bool = False,
     bypass_cache: bool = False,
 ) -> dict[str, Any]:
-    """Run a full market analysis using HomeHarvest (no key needed) -> RentCast -> Census + Manual Comps."""
+    """Run a full market analysis using HomeHarvest -> RentCast -> Census + Manual Comps."""
     clean_addr = address.strip()
     if not clean_addr:
         raise ValueError("Please enter a property address.")
@@ -139,7 +140,7 @@ def analyze_address(
                 "RentCast API request failed (" + "; ".join(rc_res.get("errors") or ["unknown error"]) + ")."
             )
 
-    # 2. Geocode & fetch live US Census ACS market stats (no key needed)
+    # 2. Geocode & fetch live US Census ACS market stats when a key is configured
     geocoded = None
     if subject and subject.latitude is not None and subject.longitude is not None:
         market = fetch_census_market_context(subject.latitude, subject.longitude, census_api_key=census_key)
@@ -326,7 +327,8 @@ def parse_comps_csv(csv_text: str) -> list[dict[str, Any]]:
         beds = _num(_pick(row, ["beds", "bed", "bedrooms", "br"]), 3.0)
         baths = _num(_pick(row, ["baths", "bath", "bathrooms", "ba"]), 2.0)
         sqft = _num(_pick(row, ["sqft", "sq ft", "square footage", "square feet", "area", "sf"]), 1400.0)
-        dist = _num(_pick(row, ["distance", "dist", "miles", "distance miles"]), 0.5)
+        dist_raw = _pick(row, ["distance", "dist", "miles", "distance miles"])
+        dist = _num(dist_raw) if dist_raw is not None else None
         days = int(_num(_pick(row, ["days old", "age", "days", "days on market", "dom"]), 14))
         ptype = _pick(row, ["type", "property type", "home type"], "Single Family")
         status = _pick(row, ["status", "listing status"], "Manual")
@@ -340,7 +342,7 @@ def parse_comps_csv(csv_text: str) -> list[dict[str, Any]]:
             "bathrooms": baths,
             "square_footage": sqft,
             "property_type": normalize_property_type(ptype),
-            "distance_miles": round(dist, 2),
+            "distance_miles": round(dist, 2) if dist is not None else None,
             "status": status,
             "days_old": max(1, days),
             "source": "manual",

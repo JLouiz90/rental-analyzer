@@ -139,8 +139,11 @@ def auto_adjustment_rates(comps: list[RentalComp], subject: SubjectProperty) -> 
 def _compute_similarity(subject: SubjectProperty, comp: RentalComp) -> float:
     """Compute a 0..1 similarity score prioritizing direct comps."""
     # Distance decay (0 mi -> 1.0, 0.5 mi -> 0.87, 1.0 mi -> 0.72, 2.0 mi -> 0.44)
-    dist = max(0.0, comp.distance_miles or 0.0)
-    dist_score = math.exp(-0.36 * (dist ** 1.15))
+    if comp.distance_miles is None:
+        dist_score = 0.5
+    else:
+        dist = max(0.0, comp.distance_miles)
+        dist_score = math.exp(-0.36 * (dist ** 1.15))
 
     # Bedroom match (exact match = 1.0, +/-1 bed = 0.58, +/-2 = 0.25)
     bed_diff = abs((subject.bedrooms or 0) - (comp.bedrooms or 0))
@@ -284,7 +287,7 @@ def analyze_direct_comps(
             c.included = False
             c.filtered_out_reason = "Excluded by user"
         elif c.source != "manual":
-            if c.distance_miles > max_radius:
+            if c.distance_miles is not None and c.distance_miles > max_radius:
                 c.filtered_out_reason = f"Beyond {max_radius:.1f} mi radius"
             elif c.days_old > max_days:
                 c.filtered_out_reason = f"Older than {max_days} days"
@@ -377,14 +380,15 @@ def analyze_direct_comps(
     std_dev = statistics.pstdev(adj_sorted) if len(adj_sorted) > 1 else 0.0
     cv_pct = (std_dev / med_adj * 100.0) if med_adj > 0 else 0.0
 
-    avg_dist = sum(c.distance_miles for c in active_comps) / len(active_comps)
+    known_distances = [c.distance_miles for c in active_comps if c.distance_miles is not None]
+    avg_dist = sum(known_distances) / len(known_distances) if known_distances else None
     avg_sim = sum(c.similarity_score for c in active_comps) / len(active_comps)
     avg_days = sum(c.days_old for c in active_comps) / len(active_comps)
 
     # Confidence score (0..100)
     count_pts = min(28.0, len(active_comps) * 4.2)  # Max at ~7+ strong comps
     sim_pts = min(28.0, avg_sim * 33.0)
-    dist_pts = max(0.0, min(18.0, 18.0 * math.exp(-0.55 * avg_dist)))
+    dist_pts = 9.0 if avg_dist is None else max(0.0, min(18.0, 18.0 * math.exp(-0.55 * avg_dist)))
     tight_pts = max(0.0, min(16.0, 16.0 - max(0.0, cv_pct - 4.0) * 0.85))
     recency_pts = max(0.0, min(10.0, 10.0 * math.exp(-0.004 * avg_days)))
 
@@ -406,7 +410,9 @@ def analyze_direct_comps(
     else:
         factors.append(f"Thin sample ({len(active_comps)} active comp{'s' if len(active_comps) != 1 else ''}) — widen radius or add comps")
 
-    if avg_dist <= 0.75:
+    if avg_dist is None:
+        factors.append("Proximity unavailable for some or all comps")
+    elif avg_dist <= 0.75:
         factors.append(f"Very close proximity ({avg_dist:.2f} mi avg distance)")
     elif avg_dist <= 1.5:
         factors.append(f"Good neighborhood proximity ({avg_dist:.2f} mi avg distance)")
@@ -440,7 +446,7 @@ def analyze_direct_comps(
         "active_comp_count": len(active_comps),
         "total_comp_count": len(comps),
         "outlier_count": outlier_count,
-        "avg_distance_miles": round(avg_dist, 2),
+        "avg_distance_miles": round(avg_dist, 2) if avg_dist is not None else None,
         "avg_similarity": round(avg_sim * 100.0, 1),
         "adjustment_rates": {
             "bed_adjustment": bed_rate,

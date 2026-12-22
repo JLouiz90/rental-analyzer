@@ -21,7 +21,7 @@ from analyzer import storage
 from analyzer.comps_engine import analyze_direct_comps, haversine_miles
 from analyzer.financials import monthly_mortgage_payment, remaining_loan_balance, run_financial_analysis
 from analyzer.models import MarketContext, RentalComp, SubjectProperty
-from analyzer.providers import fetch_homeharvest_bundle, fetch_rentcast_bundle
+from analyzer.providers import fetch_census_market_context, fetch_homeharvest_bundle, fetch_rentcast_bundle
 from analyzer.service import analyze_address, parse_comps_csv, recompute_analysis
 from server import AnalyzerHandler
 
@@ -60,10 +60,127 @@ class TestHomeHarvestProvider(unittest.TestCase):
 
         self.assertTrue(result["ok"])
         self.assertEqual(result["subject"].primary_photo, photo_url)
-        self.assertTrue(get_cached.call_args.args[1].startswith("v2:"))
+        self.assertTrue(get_cached.call_args.args[1].startswith("v3:"))
         self.assertTrue(
             all(call.kwargs["return_type"] == "raw" for call in fake_scrape_property.call_args_list)
         )
+
+    def test_maps_nested_raw_listing_fields(self) -> None:
+        subject_record = {
+            "property_id": "subject-1",
+            "status": "FOR_SALE",
+            "list_price": 245000,
+            "href": "https://listings.example.test/subject",
+            "primary_photo": {"href": "https://images.example.test/subject.jpg"},
+            "location": {
+                "county": "Bexar County",
+                "address": {
+                    "line": "100 Main St",
+                    "city": "San Antonio",
+                    "state_code": "TX",
+                    "postal_code": "78244",
+                    "coordinate": {"lat": 29.4648, "lon": -98.3627},
+                },
+            },
+            "description": {
+                "type": "SINGLE_FAMILY",
+                "beds": 3,
+                "baths_full": 2,
+                "baths_half": 1,
+                "sqft": 1500,
+                "year_built": 2000,
+            },
+            "current_estimates": [{"estimate": 240000, "isBestHomeValue": True}],
+        }
+        rental_record = {
+            "property_id": "rental-1",
+            "status": "FOR_RENT",
+            "list_price": 1850,
+            "href": "https://listings.example.test/rental",
+            "list_date": "2025-01-15",
+            "location": {
+                "address": {
+                    "line": "200 Oak St",
+                    "city": "San Antonio",
+                    "state_code": "TX",
+                    "postal_code": "78245",
+                    "coordinate": {"lat": 29.4700, "lon": -98.3600},
+                },
+            },
+            "description": {
+                "type": "SINGLE_FAMILY",
+                "beds": 3,
+                "baths_full": 2,
+                "baths_half": 0,
+                "sqft": 1450,
+                "year_built": 2001,
+            },
+        }
+
+        def scrape_records(location: str, listing_type: str | None = None, **kwargs: object) -> list[dict[str, object]]:
+            if listing_type == "for_rent":
+                return [rental_record]
+            if listing_type == "sold":
+                return []
+            return [subject_record]
+
+        fake_homeharvest = mock.Mock(scrape_property=mock.Mock(side_effect=scrape_records))
+        with (
+            mock.patch.dict(sys.modules, {"homeharvest": fake_homeharvest}),
+            mock.patch("analyzer.providers.get_cached", return_value=None),
+            mock.patch("analyzer.providers.set_cached"),
+        ):
+            result = fetch_homeharvest_bundle("100 Main St, San Antonio, TX 78244")
+
+        self.assertTrue(result["ok"])
+        subject = result["subject"]
+        self.assertEqual(subject.formatted_address, "100 Main St, San Antonio, TX 78244")
+        self.assertEqual((subject.city, subject.state, subject.zip_code), ("San Antonio", "TX", "78244"))
+        self.assertEqual((subject.latitude, subject.longitude), (29.4648, -98.3627))
+        self.assertEqual((subject.bedrooms, subject.bathrooms, subject.square_footage), (3.0, 2.5, 1500.0))
+        self.assertEqual(subject.estimated_value, 240000.0)
+        self.assertEqual(subject.property_url, "https://listings.example.test/subject")
+
+        comp = result["rental_comps"][0]
+        self.assertEqual(comp.address, "200 Oak St, San Antonio, TX 78245")
+        self.assertEqual((comp.bedrooms, comp.bathrooms, comp.square_footage), (3.0, 2.0, 1450.0))
+        self.assertGreater(comp.distance_miles, 0)
+        self.assertEqual(comp.property_url, "https://listings.example.test/rental")
+
+
+class TestCensusProvider(unittest.TestCase):
+    def test_reports_missing_server_key_without_requesting_acs(self) -> None:
+        with mock.patch("analyzer.providers.get_cached", return_value=None), mock.patch(
+            "analyzer.providers._http_get_json"
+        ) as get_json:
+            context = fetch_census_market_context(40.0, -75.0)
+
+        self.assertIn("API key is required", context.notes)
+        get_json.assert_not_called()
+
+    def test_uses_configured_key_for_acs_market_data(self) -> None:
+        geography = {
+            "result": {
+                "geographies": {
+                    "Census Tracts": [{"STATE": "42", "COUNTY": "101", "TRACT": "123456", "NAME": "Test Tract"}],
+                    "Counties": [],
+                }
+            }
+        }
+        acs_rows = [
+            ["NAME", "B25064_001E", "B25077_001E", "B19013_001E", "B25003_001E", "B25003_003E", "B25004_002E", "B25004_003E"],
+            ["Test Tract", "1500", "250000", "70000", "100", "60", "10", "5"],
+        ]
+        with (
+            mock.patch("analyzer.providers.get_cached", return_value=None),
+            mock.patch("analyzer.providers.set_cached"),
+            mock.patch("analyzer.providers._http_get_json", side_effect=[(geography, None), (acs_rows, None)]) as get_json,
+        ):
+            context = fetch_census_market_context(40.0, -75.0, "test-census-key")
+
+        self.assertEqual(context.source, "us_census_acs")
+        self.assertEqual(context.median_gross_rent, 1500.0)
+        self.assertIn("key=test-census-key", get_json.call_args_list[1].args[0])
 
 
 class TestCompsEngine(unittest.TestCase):
@@ -114,6 +231,27 @@ class TestCompsEngine(unittest.TestCase):
         self.assertEqual(res["outlier_count"], 1)
         self.assertLess(res["estimated_rent"], 2000)
 
+    def test_unknown_distance_is_not_reported_as_zero_or_filtered_out(self) -> None:
+        subject = SubjectProperty(address="100 Main St", bedrooms=3, bathrooms=2, square_footage=1500)
+        comp = RentalComp(
+            id="unknown-distance",
+            address="200 Oak St",
+            rent=1800,
+            bedrooms=3,
+            bathrooms=2,
+            square_footage=1500,
+            source="homeharvest_live",
+            days_old=20,
+        )
+
+        result = analyze_direct_comps(subject, [comp], {"max_radius_miles": 2.0})
+
+        self.assertEqual(result["active_comp_count"], 1)
+        self.assertIsNone(result["avg_distance_miles"])
+        self.assertIsNone(result["comps"][0]["distance_miles"])
+        self.assertEqual(result["comps"][0]["filtered_out_reason"], "")
+        self.assertTrue(any("Proximity unavailable" in factor for factor in result["confidence_factors"]))
+
     def test_haversine_known_distance(self) -> None:
         # ~1 degree latitude ≈ 69.0 miles
         d = haversine_miles(30.0, -97.0, 31.0, -97.0)
@@ -156,6 +294,10 @@ class TestCsvAndRentCast(unittest.TestCase):
         self.assertEqual(parsed[0]["distance_miles"], 0.35)
         self.assertEqual(parsed[1]["bedrooms"], 4.0)
         self.assertEqual(parsed[1]["source"], "manual")
+
+    def test_parse_comps_csv_keeps_missing_distance_unknown(self) -> None:
+        parsed = parse_comps_csv("address,rent,beds,baths,sqft\n123 Main St,1900,3,2,1500")
+        self.assertIsNone(parsed[0]["distance_miles"])
 
     def test_rentcast_bundle_parsing_mocked(self) -> None:
         fake_prop = [{
@@ -346,7 +488,7 @@ class TestHttpServerIntegration(unittest.TestCase):
             "PUBLIC_DEMO": "true",
             "PUBLIC_DEMO_LIVE_DATA": "true",
             "RENTCAST_API_KEY": "must-not-be-used",
-            "CENSUS_API_KEY": "must-not-be-used",
+            "CENSUS_API_KEY": "test-census-key",
         }):
             st, settings_raw = self._req("/api/settings")
             settings = json.loads(settings_raw)
@@ -354,7 +496,8 @@ class TestHttpServerIntegration(unittest.TestCase):
             self.assertTrue(settings["public_demo_mode"])
             self.assertFalse(settings["public_synthetic_mode"])
             self.assertFalse(settings["rentcast_configured"])
-            self.assertFalse(settings["census_key_configured"])
+            self.assertTrue(settings["census_key_configured"])
+            self.assertNotIn("test-census-key", settings_raw)
 
             for path, method, body in (
                 ("/api/settings", "POST", {"defaults": {"interest_rate_pct": 1}}),

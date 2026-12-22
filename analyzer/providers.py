@@ -123,6 +123,10 @@ def fetch_census_market_context(lat: float, lon: float, census_api_key: str = ""
     cached = get_cached("census_acs", key_str, max_age_seconds=86400 * 30)
     if cached:
         return MarketContext(**cached)
+    if not census_api_key.strip():
+        return MarketContext(
+            notes="A Census API key is required for ACS neighborhood statistics, but none is configured on the server."
+        )
 
     geo_params = urllib.parse.urlencode({
         "x": lon,
@@ -260,7 +264,7 @@ def _clean_val(val: Any) -> Any:
 
 
 def _hh_float(row: dict[str, Any], key: str) -> Optional[float]:
-    v = _clean_val(row.get(key))
+    v = _clean_val(_hh_value(row, key))
     if v is None:
         return None
     try:
@@ -270,9 +274,96 @@ def _hh_float(row: dict[str, Any], key: str) -> Optional[float]:
         return None
 
 
+def _hh_nested(row: dict[str, Any], path: tuple[str, ...]) -> Any:
+    value: Any = row
+    for part in path:
+        if not isinstance(value, dict):
+            return None
+        value = value.get(part)
+    return _clean_val(value)
+
+
+def _hh_value(row: dict[str, Any], key: str) -> Any:
+    value = _clean_val(row.get(key))
+    if value is not None:
+        return value
+
+    field_paths: dict[str, tuple[tuple[str, ...], ...]] = {
+        "formatted_address": (
+            ("location", "address", "formatted_address"),
+            ("address", "formatted_address"),
+        ),
+        "full_street_line": (
+            ("location", "address", "line"),
+            ("location", "address", "street"),
+            ("address", "full_line"),
+            ("address", "street"),
+        ),
+        "street": (("location", "address", "street"), ("address", "street")),
+        "city": (("location", "address", "city"), ("address", "city")),
+        "state": (("location", "address", "state_code"), ("address", "state")),
+        "zip_code": (("location", "address", "postal_code"), ("address", "zip")),
+        "latitude": (
+            ("location", "address", "coordinate", "lat"),
+            ("location", "address", "coordinate", "latitude"),
+            ("address", "latitude"),
+        ),
+        "longitude": (
+            ("location", "address", "coordinate", "lon"),
+            ("location", "address", "coordinate", "longitude"),
+            ("address", "longitude"),
+        ),
+        "county": (("location", "county"),),
+        "style": (
+            ("description", "style"),
+            ("description", "type"),
+            ("description", "name"),
+        ),
+        "beds": (("description", "beds"),),
+        "full_baths": (("description", "baths_full"),),
+        "half_baths": (("description", "baths_half"),),
+        "sqft": (("description", "sqft"),),
+        "lot_sqft": (("description", "lot_sqft"),),
+        "year_built": (("description", "year_built"),),
+        "property_url": (("href",), ("permalink",)),
+        "hoa_fee": (("hoa", "fee"),),
+    }
+    for path in field_paths.get(key, ()):
+        value = _hh_nested(row, path)
+        if value is not None:
+            return value
+
+    if key == "estimated_value":
+        estimates = row.get("current_estimates")
+        if isinstance(estimates, list):
+            best = next(
+                (
+                    estimate
+                    for estimate in estimates
+                    if isinstance(estimate, dict)
+                    and (estimate.get("isBestHomeValue") or estimate.get("is_best_home_value"))
+                ),
+                None,
+            )
+            if best is None:
+                best = next((e for e in estimates if isinstance(e, dict)), None)
+            if best is not None:
+                return _clean_val(best.get("estimate"))
+    return None
+
+
 def _hh_str(row: dict[str, Any], key: str) -> str:
-    v = _clean_val(row.get(key))
-    return str(v).strip() if v is not None else ""
+    value = _clean_val(_hh_value(row, key))
+    if value is not None:
+        return str(value).strip()
+    if key == "formatted_address":
+        street = _hh_str(row, "full_street_line") or _hh_str(row, "street")
+        locality = ", ".join(part for part in (_hh_str(row, "city"), _hh_str(row, "state")) if part)
+        postal_code = _hh_str(row, "zip_code")
+        if postal_code:
+            locality = f"{locality} {postal_code}".strip()
+        return ", ".join(part for part in (street, locality) if part)
+    return ""
 
 
 def _hh_photo(row: dict[str, Any]) -> Optional[str]:
@@ -354,7 +445,7 @@ def fetch_homeharvest_bundle(
     if not is_homeharvest_available():
         return {"ok": False, "errors": ["homeharvest package is not installed in this Python environment."]}
 
-    cache_key = f"v2:{address.strip().lower()}|r={max(2.0, max_radius):.1f}|d={max(180, max_days_old)}"
+    cache_key = f"v3:{address.strip().lower()}|r={max(2.0, max_radius):.1f}|d={max(180, max_days_old)}"
     if not bypass_cache:
         cached = get_cached("homeharvest_bundle", cache_key, max_age_seconds=86400)
         if cached and cached.get("ok"):
@@ -526,7 +617,7 @@ def fetch_homeharvest_bundle(
 
         c_lat = _hh_float(r, "latitude")
         c_lon = _hh_float(r, "longitude")
-        dist = 0.0
+        dist = None
         if subject.latitude is not None and subject.longitude is not None and c_lat is not None and c_lon is not None:
             dist = round(haversine_miles(subject.latitude, subject.longitude, c_lat, c_lon), 2)
 
@@ -569,7 +660,7 @@ def fetch_homeharvest_bundle(
             key=lambda c: (
                 0 if c.property_type == subject.property_type else 1,
                 abs(c.bedrooms - subject.bedrooms),
-                c.distance_miles,
+                c.distance_miles if c.distance_miles is not None else float("inf"),
             )
         )
         rental_comps = rental_comps[:25]
@@ -591,7 +682,7 @@ def fetch_homeharvest_bundle(
         c_sqft = _hh_float(r, "sqft") or subject.square_footage
         c_lat = _hh_float(r, "latitude")
         c_lon = _hh_float(r, "longitude")
-        dist = 0.0
+        dist = None
         if subject.latitude is not None and subject.longitude is not None and c_lat is not None and c_lon is not None:
             dist = round(haversine_miles(subject.latitude, subject.longitude, c_lat, c_lon), 2)
         sd_raw = _hh_str(r, "last_sold_date")
@@ -622,7 +713,7 @@ def fetch_homeharvest_bundle(
         key=lambda sc: (
             0 if sc.property_type == subject.property_type else 1,
             abs(sc.bedrooms - subject.bedrooms),
-            sc.distance_miles,
+            sc.distance_miles if sc.distance_miles is not None else float("inf"),
         )
     )
     sale_comps = sale_comps[:8]
@@ -792,7 +883,7 @@ def fetch_rentcast_bundle(
                 bathrooms=float(c.get("bathrooms") if c.get("bathrooms") is not None else subject.bathrooms),
                 square_footage=float(c.get("squareFootage") or subject.square_footage),
                 property_type=normalize_property_type(c.get("propertyType") or subject.property_type),
-                distance_miles=round(float(dist or 0.0), 2),
+                distance_miles=round(float(dist), 2) if dist is not None else None,
                 latitude=float(c["latitude"]) if c.get("latitude") is not None else None,
                 longitude=float(c["longitude"]) if c.get("longitude") is not None else None,
                 year_built=int(c["yearBuilt"]) if c.get("yearBuilt") else None,
@@ -813,6 +904,9 @@ def fetch_rentcast_bundle(
         if not price_val or float(price_val) <= 0:
             continue
         sqft_val = float(c.get("squareFootage") or subject.square_footage)
+        dist = c.get("distance")
+        if dist is None and subject.latitude is not None and subject.longitude is not None and c.get("latitude") is not None and c.get("longitude") is not None:
+            dist = haversine_miles(subject.latitude, subject.longitude, float(c["latitude"]), float(c["longitude"]))
         sale_comps.append(
             SaleComp(
                 id=str(c.get("id") or f"sc_{idx}"),
@@ -822,7 +916,7 @@ def fetch_rentcast_bundle(
                 bathrooms=float(c.get("bathrooms") if c.get("bathrooms") is not None else subject.bathrooms),
                 square_footage=sqft_val,
                 property_type=normalize_property_type(c.get("propertyType") or subject.property_type),
-                distance_miles=round(float(c.get("distance") or 0.0), 2),
+                distance_miles=round(float(dist), 2) if dist is not None else None,
                 latitude=float(c["latitude"]) if c.get("latitude") is not None else None,
                 longitude=float(c["longitude"]) if c.get("longitude") is not None else None,
                 year_built=int(c["yearBuilt"]) if c.get("yearBuilt") else None,

@@ -23,7 +23,7 @@ This project includes a `render.yaml` Blueprint for a shareable, read-only publi
 2. In Render, choose **New → Blueprint**, connect the repository, and deploy.
 3. Share the generated `onrender.com` URL with testers.
 
-The Blueprint enables `PUBLIC_DEMO` and `PUBLIC_DEMO_LIVE_DATA`: visitors can search addresses and adjust the analysis on the page, while shared settings and saved-deal endpoints stay disabled. HomeHarvest provides live property listings, comps, and photos when available; its results may be incomplete or unavailable. Property addresses are sent to HomeHarvest, and Census or OpenStreetMap may also be contacted for location and market context. Do not enter private personal information. The included sample-market buttons still use clearly labeled synthetic data. The free Render service may sleep when idle, so the first visit can take a little longer.
+The Blueprint enables `PUBLIC_DEMO` and `PUBLIC_DEMO_LIVE_DATA`: visitors can search addresses and adjust the analysis on the page, while shared settings and saved-deal endpoints stay disabled. HomeHarvest provides live property listings, comps, and photos when available; its results may be incomplete or unavailable. Property addresses are sent to HomeHarvest, and Census or OpenStreetMap may also be contacted for location and market context. Do not enter private personal information. Census ACS neighborhood statistics require a server-side Census API key. The included sample-market buttons still use clearly labeled synthetic data. The free Render service may sleep when idle, so the first visit can take a little longer.
 
 Render installs the pinned HomeHarvest dependency from `requirements.txt`. To enable live lookups locally, install the same requirements before starting the server.
 
@@ -39,10 +39,11 @@ python cli.py "123 Main St, Columbus, OH 43202" --comps-csv my_comps.csv
 
 ## Live Data vs Demo Mode
 
-1. **Out of the box (no key required):**
-   - Uses the free **US Census Geocoder & ACS 5-Year API** for coordinates, median gross rent, median home value, median household income, renter share, and rental vacancy rate.
-   - Generates **clearly labeled sample direct comps** anchored to the local Census market baseline so you can immediately explore the full workflow.
-2. **Add your own real comps (no key required):**
+1. **Live public demo:**
+   - HomeHarvest provides live property records, listing photos, and rental or sale comps where available.
+   - Census ACS neighborhood statistics require a [Census API key](https://api.census.gov/data/key_signup.html). Set it as `CENSUS_API_KEY` in Render's environment settings; `render.yaml` declares it as an unsynced secret so it is never committed to the repository. The public app only exposes whether the key is configured, not the key itself.
+   - Census statistics are shown as unavailable until the key is configured; the app does not substitute invented neighborhood values.
+2. **Add your own real comps:**
    - Click **+ Add Comp** or **Import CSV** to paste real active/leased comps from Zillow, Redfin, or Apartments.com. The similarity-weighted comp adjustment engine recalculates rent, cash flow, DSCR, and your Buy/Pass verdict instantly.
 3. **Live RentCast API (real property records + direct rental & sale comps):**
    - Open **Settings** in the app (or set `RENTCAST_API_KEY` environment variable) and enter a [RentCast](https://www.rentcast.io/api) API key (free tier includes 50 calls/month).

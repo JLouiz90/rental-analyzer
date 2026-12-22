@@ -125,7 +125,7 @@ def get_settings() -> dict[str, Any]:
     if is_public_demo_mode():
         return {
             "rentcast_api_key": "",
-            "census_api_key": "",
+            "census_api_key": os.environ.get("CENSUS_API_KEY", "").strip() if is_public_live_data_mode() else "",
             "defaults": dict(DEFAULT_ASSUMPTIONS),
         }
 

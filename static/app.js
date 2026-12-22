@@ -112,13 +112,13 @@
           ? "Public Demo · Live Property Data"
           : "Public Demo · Live Data Unavailable";
         $("dataFeatureText").textContent = liveProviderAvailable
-          ? "Property lookups use HomeHarvest when available; records and photos may be incomplete or unavailable. Address searches are sent to the data provider. Settings and saved deals are disabled."
+          ? `Property lookups use HomeHarvest when available; records and photos may be incomplete or unavailable. Address searches are sent to the data provider. ${s.census_key_configured ? "Census ACS neighborhood data is configured." : "Neighborhood statistics require a server-side Census API key, which is not configured."} Settings and saved deals are disabled.`
           : "No live property provider is currently available. No synthetic property details or comps are substituted. Settings and saved deals are disabled.";
       }
       updateDataModePill(state.report?.data_mode || null);
       $("rcKeyStatus").textContent = s.rentcast_configured ? `Connected (${s.rentcast_key_preview})` : "Not set";
       $("rcKeyStatus").className = `tag ${s.rentcast_configured ? "tag-leased" : "tag-inactive"}`;
-      $("csKeyStatus").textContent = s.census_key_configured ? "Configured" : "Optional (keyless active)";
+      $("csKeyStatus").textContent = s.census_key_configured ? "Configured" : "Server-side key not configured";
       $("cacheStatsText").textContent = `${s.cache?.total_entries || 0} cached API response(s) stored locally.`;
     } catch (_) {}
   };
@@ -545,7 +545,7 @@
         const rect = svg.parentElement.getBoundingClientRect();
         tip.innerHTML = `
           <strong>${escapeHtml(comp.address)}</strong><br/>
-          ${comp.bedrooms}bd/${comp.bathrooms}ba · ${Number(comp.square_footage).toLocaleString()} sf · ${comp.distance_miles.toFixed(2)} mi<br/>
+          ${comp.bedrooms}bd/${comp.bathrooms}ba · ${Number(comp.square_footage).toLocaleString()} sf · ${comp.distance_miles == null ? "Distance unavailable" : `${comp.distance_miles.toFixed(2)} mi`}<br/>
           Raw: ${fmtMoney(comp.rent)} → Adj: <b>${fmtMoney(comp.adjusted_rent)}</b> (${comp.weight_pct.toFixed(1)}% wt)
         `;
         tip.style.left = `${Math.min(rect.width - 230, Math.max(8, e.clientX - rect.left + 12))}px`;
@@ -642,7 +642,7 @@
             ${reason}
           </td>
           <td><span class="tag ${stClass}">${escapeHtml(c.source === "manual" ? "Manual" : c.status)}</span></td>
-          <td class="num">${Number(c.distance_miles || 0).toFixed(2)} mi</td>
+          <td class="num">${c.distance_miles == null ? "—" : `${Number(c.distance_miles).toFixed(2)} mi`}</td>
           <td class="num">${c.bedrooms} / ${c.bathrooms}</td>
           <td class="num">${Number(c.square_footage || 0).toLocaleString()}</td>
           <td class="num">${c.days_old || 0}d</td>
@@ -818,7 +818,7 @@
             ${saleComps.map((c) => `
               <tr>
                 <td><div class="comp-addr">${escapeHtml(c.address)}${c.property_url ? `<a class="comp-link" href="${escapeHtml(c.property_url)}" target="_blank" rel="noopener">↗</a>` : ""}</div><div class="comp-meta">${escapeHtml(c.status)} · ${c.days_old}d ago</div></td>
-                <td class="num">${Number(c.distance_miles || 0).toFixed(2)}</td>
+                <td class="num">${c.distance_miles == null ? "—" : Number(c.distance_miles).toFixed(2)}</td>
                 <td class="num">${c.bedrooms}/${c.bathrooms}</td>
                 <td class="num">${Number(c.square_footage || 0).toLocaleString()}</td>
                 <td class="num"><strong>${fmtMoney(c.price)}</strong></td>
