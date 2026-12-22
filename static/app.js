@@ -93,15 +93,27 @@
       const s = await api("/api/settings");
       state.settings = s;
       const publicDemo = s.public_demo_mode === true;
+      const syntheticMode = s.public_synthetic_mode === true;
       ["savedBtn", "settingsBtn", "saveReportBtn"].forEach((id) => {
         $(id).classList.toggle("hidden", publicDemo);
       });
-      $("refreshLiveBtn").textContent = publicDemo ? "Refresh Demo Data" : "Refresh Live Data";
+      $("refreshLiveBtn").textContent = syntheticMode ? "Refresh Demo Data" : "Refresh Live Data";
       $("emptyConnectBtn")?.classList.toggle("hidden", publicDemo);
-      if (publicDemo) {
+      if (syntheticMode) {
         $("welcomeLead").textContent = "Enter a U.S. property address to try the underwriting workflow. Property details and rental comps are synthetic; results are for testing only.";
         $("dataFeatureTitle").textContent = "Public Demo · Synthetic Data";
         $("dataFeatureText").textContent = "No live property records or rental comps are fetched. Address lookup may use public Census or OpenStreetMap geocoding. Settings and saved deals are disabled.";
+      } else if (publicDemo) {
+        const liveProviderAvailable = s.homeharvest_available || s.rentcast_configured;
+        $("welcomeLead").textContent = liveProviderAvailable
+          ? "Search a U.S. property address for live property records and rental comps where available. Adjust the assumptions and comps on this page; shared settings and saved deals are disabled."
+          : "Live property data is temporarily unavailable. You can still explore the analysis controls, but no synthetic property details or comps will be substituted.";
+        $("dataFeatureTitle").textContent = liveProviderAvailable
+          ? "Public Demo · Live Property Data"
+          : "Public Demo · Live Data Unavailable";
+        $("dataFeatureText").textContent = liveProviderAvailable
+          ? "Property lookups use HomeHarvest when available; records and photos may be incomplete or unavailable. Address searches are sent to the data provider. Settings and saved deals are disabled."
+          : "No live property provider is currently available. No synthetic property details or comps are substituted. Settings and saved deals are disabled.";
       }
       updateDataModePill(state.report?.data_mode || null);
       $("rcKeyStatus").textContent = s.rentcast_configured ? `Connected (${s.rentcast_key_preview})` : "Not set";
@@ -113,7 +125,7 @@
 
   const updateDataModePill = (mode) => {
     const pill = $("dataModePill");
-    if (state.settings?.public_demo_mode) {
+    if (state.settings?.public_synthetic_mode) {
       pill.textContent = "Public Demo · Synthetic Property Data";
       pill.className = "pill pill-amber";
     } else if (mode === "homeharvest_live") {
@@ -140,6 +152,9 @@
     } else if (state.settings?.rentcast_configured) {
       pill.textContent = "RentCast Ready";
       pill.className = "pill pill-green";
+    } else if (state.settings?.public_demo_mode) {
+      pill.textContent = "Live Data Unavailable";
+      pill.className = "pill pill-amber";
     } else {
       pill.textContent = "Needs RentCast Key";
       pill.className = "pill pill-blue";
@@ -151,7 +166,7 @@
     if (!address || !address.trim()) return;
     $("errorBanner").classList.add("hidden");
     $("loadingBanner").classList.remove("hidden");
-    $("loadingText").textContent = forceDemo || state.settings?.public_demo_mode
+    $("loadingText").textContent = forceDemo || state.settings?.public_synthetic_mode
       ? "Loading demo market..."
       : "Fetching live property record, direct rental comps, and sold comps via HomeHarvest...";
     $("analyzeBtn").disabled = true;
@@ -359,10 +374,12 @@
 
     const photoWrap = $("heroPhotoWrap");
     const photoImg = $("heroPhoto");
+    photoImg.onerror = () => photoWrap.classList.add("hidden");
     if (s.primary_photo) {
       photoImg.src = s.primary_photo;
       photoWrap.classList.remove("hidden");
     } else {
+      photoImg.removeAttribute("src");
       photoWrap.classList.add("hidden");
     }
 

@@ -17,13 +17,15 @@ Then open **http://127.0.0.1:8765**.
 
 ## Publish a Public Demo on Render
 
-This project includes a `render.yaml` Blueprint for a shareable demo:
+This project includes a `render.yaml` Blueprint for a shareable, read-only public app:
 
 1. Push the project to a GitHub repository (it can be private).
 2. In Render, choose **New → Blueprint**, connect the repository, and deploy.
 3. Share the generated `onrender.com` URL with testers.
 
-The Blueprint enables `PUBLIC_DEMO`: property details and comps are synthetic, API-key settings and saved-deal endpoints are disabled, and user changes are not saved as shared reports. Address lookup may use public Census or OpenStreetMap geocoding, so testers should enter public property addresses rather than private personal information. The free Render service may sleep when idle, so the first visit can take a little longer.
+The Blueprint enables `PUBLIC_DEMO` and `PUBLIC_DEMO_LIVE_DATA`: visitors can search addresses and adjust the analysis on the page, while shared settings and saved-deal endpoints stay disabled. HomeHarvest provides live property listings, comps, and photos when available; its results may be incomplete or unavailable. Property addresses are sent to HomeHarvest, and Census or OpenStreetMap may also be contacted for location and market context. Do not enter private personal information. The included sample-market buttons still use clearly labeled synthetic data. The free Render service may sleep when idle, so the first visit can take a little longer.
+
+Render installs the pinned HomeHarvest dependency from `requirements.txt`. To enable live lookups locally, install the same requirements before starting the server.
 
 The root `.gitignore` excludes the local database, virtual environment, and `.env` files; keep API keys and local data out of the repository.
 

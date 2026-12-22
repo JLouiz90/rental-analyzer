@@ -22,6 +22,17 @@ def is_public_demo_mode() -> bool:
     return os.environ.get("PUBLIC_DEMO", "").strip().lower() in {"1", "true", "yes"}
 
 
+def is_public_live_data_mode() -> bool:
+    return (
+        is_public_demo_mode()
+        and os.environ.get("PUBLIC_DEMO_LIVE_DATA", "").strip().lower() in {"1", "true", "yes"}
+    )
+
+
+def is_public_synthetic_mode() -> bool:
+    return is_public_demo_mode() and not is_public_live_data_mode()
+
+
 def _connect() -> sqlite3.Connection:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_PATH))
@@ -150,6 +161,7 @@ def get_public_settings() -> dict[str, Any]:
         "defaults": s["defaults"],
         "cache": cache_stats(),
         "public_demo_mode": is_public_demo_mode(),
+        "public_synthetic_mode": is_public_synthetic_mode(),
     }
 
 

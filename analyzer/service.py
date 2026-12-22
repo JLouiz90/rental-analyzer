@@ -197,14 +197,14 @@ def analyze_address(
         if market.source == "us_census_acs":
             data_mode = "live_census_manual_comps"
             notices.append(
-                "No RentCast API key is connected, so real property specs & direct comps were NOT fetched (and no fake comps were invented). "
-                "US Census ACS neighborhood data below IS real. Connect a free RentCast key in Settings or add real comps below."
+                "No live property record or direct comps were returned, and no synthetic property or comp data was added. "
+                "US Census ACS neighborhood data below is real. Enter property details or add comps manually."
             )
         else:
             data_mode = "manual_only"
             notices.append(
-                "No RentCast API key is connected — real property specs & direct comps were NOT fetched (and no fake comps were invented). "
-                "Connect a free RentCast key in Settings or add real comps below."
+                "No live property record or direct comps were returned, and no synthetic property or comp data was added. "
+                "Enter property details or add comps manually."
             )
             if market.notes:
                 notices.append(market.notes)

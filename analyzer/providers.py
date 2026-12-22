@@ -364,7 +364,12 @@ def fetch_homeharvest_bundle(
     # 1. Subject property lookup (extra_property_data=True pulls tax, HOA, insurance, estimated_value, zip_median_rent)
     subj_row: Optional[dict[str, Any]] = None
     try:
-        subj_df = scrape_property(location=address, extra_property_data=True, limit=5)
+        subj_df = scrape_property(
+            location=address,
+            extra_property_data=True,
+            limit=5,
+            return_type="raw",
+        )
         subj_records = _df_to_records(subj_df)
         if subj_records:
             target_key = _norm_street_key(address)
@@ -391,6 +396,7 @@ def fetch_homeharvest_bundle(
             radius=search_radius,
             past_days=search_days,
             limit=50,
+            return_type="raw",
         )
         rent_records = _df_to_records(rent_df)
         # If tight radius returned very few rentals, widen slightly once
@@ -401,6 +407,7 @@ def fetch_homeharvest_bundle(
                 radius=4.5,
                 past_days=max(240, search_days),
                 limit=50,
+                return_type="raw",
             )
             rent_records = _df_to_records(rent_df2) or rent_records
     except Exception as exc:
@@ -415,6 +422,7 @@ def fetch_homeharvest_bundle(
             radius=min(3.0, search_radius),
             past_days=max(180, search_days),
             limit=25,
+            return_type="raw",
         )
         sold_records = _df_to_records(sold_df)
     except Exception as exc:

@@ -21,9 +21,48 @@ from analyzer import storage
 from analyzer.comps_engine import analyze_direct_comps, haversine_miles
 from analyzer.financials import monthly_mortgage_payment, remaining_loan_balance, run_financial_analysis
 from analyzer.models import MarketContext, RentalComp, SubjectProperty
-from analyzer.providers import fetch_rentcast_bundle
+from analyzer.providers import fetch_homeharvest_bundle, fetch_rentcast_bundle
 from analyzer.service import analyze_address, parse_comps_csv, recompute_analysis
 from server import AnalyzerHandler
+
+
+class TestHomeHarvestProvider(unittest.TestCase):
+    def test_requests_raw_records_and_maps_subject_photo(self) -> None:
+        photo_url = "https://images.example.test/property.jpg"
+        subject_record = {
+            "property_id": "subject-1",
+            "formatted_address": "100 Main St, San Antonio, TX 78244",
+            "city": "San Antonio",
+            "state": "TX",
+            "zip_code": "78244",
+            "status": "FOR_SALE",
+            "style": "SINGLE_FAMILY",
+            "beds": 3,
+            "full_baths": 2,
+            "half_baths": 0,
+            "sqft": 1500,
+            "estimated_value": 235000,
+            "list_price": 235000,
+            "primary_photo": photo_url,
+        }
+
+        def scrape_records(location: str, listing_type: str | None = None, **kwargs: object) -> list[dict[str, object]]:
+            return [subject_record] if listing_type is None else []
+
+        fake_scrape_property = mock.Mock(side_effect=scrape_records)
+        fake_homeharvest = mock.Mock(scrape_property=fake_scrape_property)
+        with (
+            mock.patch.dict(sys.modules, {"homeharvest": fake_homeharvest}),
+            mock.patch("analyzer.providers.get_cached", return_value=None),
+            mock.patch("analyzer.providers.set_cached"),
+        ):
+            result = fetch_homeharvest_bundle("100 Main St, San Antonio, TX 78244")
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["subject"].primary_photo, photo_url)
+        self.assertTrue(
+            all(call.kwargs["return_type"] == "raw" for call in fake_scrape_property.call_args_list)
+        )
 
 
 class TestCompsEngine(unittest.TestCase):
@@ -268,6 +307,7 @@ class TestHttpServerIntegration(unittest.TestCase):
     def test_public_demo_disables_shared_state_and_forces_sample_data(self) -> None:
         with mock.patch.dict(os.environ, {
             "PUBLIC_DEMO": "true",
+            "PUBLIC_DEMO_LIVE_DATA": "",
             "RENTCAST_API_KEY": "must-not-be-used",
             "CENSUS_API_KEY": "must-not-be-used",
         }):
@@ -275,6 +315,7 @@ class TestHttpServerIntegration(unittest.TestCase):
             settings = json.loads(settings_raw)
             self.assertEqual(st, 200)
             self.assertTrue(settings["public_demo_mode"])
+            self.assertTrue(settings["public_synthetic_mode"])
             self.assertFalse(settings["rentcast_configured"])
             self.assertFalse(settings["census_key_configured"])
 
@@ -298,6 +339,40 @@ class TestHttpServerIntegration(unittest.TestCase):
                 })
             self.assertEqual(st, 200)
             self.assertTrue(analyze.call_args.kwargs["force_demo"])
+
+    def test_public_live_data_keeps_shared_state_disabled_and_allows_lookups(self) -> None:
+        with mock.patch.dict(os.environ, {
+            "PUBLIC_DEMO": "true",
+            "PUBLIC_DEMO_LIVE_DATA": "true",
+            "RENTCAST_API_KEY": "must-not-be-used",
+            "CENSUS_API_KEY": "must-not-be-used",
+        }):
+            st, settings_raw = self._req("/api/settings")
+            settings = json.loads(settings_raw)
+            self.assertEqual(st, 200)
+            self.assertTrue(settings["public_demo_mode"])
+            self.assertFalse(settings["public_synthetic_mode"])
+            self.assertFalse(settings["rentcast_configured"])
+            self.assertFalse(settings["census_key_configured"])
+
+            for path, method, body in (
+                ("/api/settings", "POST", {"defaults": {"interest_rate_pct": 1}}),
+                ("/api/saved", "GET", None),
+                ("/api/saved", "POST", {}),
+            ):
+                with self.subTest(path=path, method=method):
+                    with self.assertRaises(HTTPError) as raised:
+                        self._req(path, method, body)
+                    self.assertEqual(raised.exception.code, 403)
+                    raised.exception.close()
+
+            with mock.patch("server.analyze_address", return_value={"data_mode": "homeharvest_live"}) as analyze:
+                st, _ = self._req("/api/analyze", "POST", {
+                    "address": "100 Main St, San Antonio, TX 78244",
+                    "force_demo": False,
+                })
+            self.assertEqual(st, 200)
+            self.assertFalse(analyze.call_args.kwargs["force_demo"])
 
 
 if __name__ == "__main__":

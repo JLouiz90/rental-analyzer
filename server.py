@@ -24,6 +24,7 @@ from analyzer.storage import (
     get_public_settings,
     get_saved_analysis,
     is_public_demo_mode,
+    is_public_synthetic_mode,
     list_saved_analyses,
     save_analysis,
     save_settings,
@@ -136,7 +137,7 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
                     overrides=payload.get("overrides"),
                     assumptions=payload.get("assumptions"),
                     manual_comps=payload.get("manual_comps"),
-                    force_demo=is_public_demo_mode() or bool(payload.get("force_demo", False)),
+                    force_demo=is_public_synthetic_mode() or bool(payload.get("force_demo", False)),
                     bypass_cache=bool(payload.get("bypass_cache", False)),
                 )
                 self._send_json(report)
