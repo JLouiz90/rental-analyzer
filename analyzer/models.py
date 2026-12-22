@@ -20,7 +20,7 @@ DEFAULT_ASSUMPTIONS: dict[str, Any] = {
     "maintenance_pct": 6.0,
     "capex_pct": 6.0,
     "management_pct": 0.0,
-    "annual_appreciation_pct": 3.2,
+    "annual_appreciation_pct": 3.25,
     "annual_rent_growth_pct": 3.0,
     "annual_expense_growth_pct": 2.5,
     "selling_costs_pct": 6.0,

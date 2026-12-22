@@ -33,7 +33,7 @@
         </div>
         <div class="search-price-wrap">
           <span class="prefix">$</span>
-          <input id="priceInput" type="number" step="1000" min="0" placeholder="Price (optional)" title="Purchase price override" />
+          <input id="priceInput" type="number" step="1" min="0" placeholder="Price (optional)" title="Purchase price override" />
         </div>
         <button id="analyzeBtn" type="submit" class="btn btn-primary">
           <span class="btn-label">Analyze</span>
@@ -309,15 +309,15 @@
           <div class="input-grid">
             <label class="field">
               <span>Purchase Price ($)</span>
-              <input id="inPrice" type="number" step="1000" min="10000" />
+              <input id="inPrice" type="number" step="1" min="10000" />
             </label>
             <label class="field">
-              <span>Rehab / Make-Ready ($) <input class="assumption-value" data-slider="inRehab" type="number" min="0" max="100000" step="any" value="0" /></span>
+              <span>Rehab / Make-Ready ($) <input class="assumption-value" data-slider="inRehab" type="number" min="0" max="100000" step="1" value="0" /></span>
               <input id="inRehab" type="range" min="0" max="100000" step="1" value="0" />
             </label>
             <label class="field">
-              <span>Down Payment (%) <input class="assumption-value" data-slider="inDown" type="number" min="0" max="100" step="any" value="0" /></span>
-              <input id="inDown" type="range" min="0" max="100" step="1" value="0" />
+              <span>Down Payment (%) <input class="assumption-value" data-slider="inDown" type="number" min="0" max="100" step="0.25" value="0" /></span>
+              <input id="inDown" type="range" min="0" max="100" step="0.25" value="0" />
               <span class="down-payment-amount">
                 <span>Amount ($)</span>
                 <input id="inDownAmount" type="number" min="0" step="1" value="0" aria-label="Down payment amount in dollars" />
@@ -327,7 +327,7 @@
               <span>Interest Rate (%)</span>
               <div class="rate-adjust">
                 <button type="button" class="rate-step-btn" data-rate-step="-0.25" aria-label="Decrease interest rate by 0.25 percentage points">-0.25</button>
-                <input class="assumption-value" data-slider="inRate" type="number" min="0" max="20" step="any" value="6.75" />
+                <input class="assumption-value" data-slider="inRate" type="number" min="0" max="20" step="0.25" value="6.75" />
                 <button type="button" class="rate-step-btn" data-rate-step="0.25" aria-label="Increase interest rate by 0.25 percentage points">+0.25</button>
               </div>
               <input id="inRate" type="range" min="0" max="20" step="0.25" value="6.75" />
@@ -337,56 +337,56 @@
               <input id="inTerm" type="range" min="10" max="40" step="1" value="30" />
             </label>
             <label class="field">
-              <span>Closing Costs (%) <input class="assumption-value" data-slider="inClosing" type="number" min="0" max="15" step="any" value="3" /></span>
-              <input id="inClosing" type="range" min="0" max="15" step="1" value="3" />
+              <span>Closing Costs (%) <input class="assumption-value" data-slider="inClosing" type="number" min="0" max="15" step="0.25" value="3" /></span>
+              <input id="inClosing" type="range" min="0" max="15" step="0.25" value="3" />
             </label>
             <label class="field">
               <span>Annual Property Tax Override ($)</span>
-              <input id="inTax" type="number" step="50" min="0" />
+              <input id="inTax" type="number" step="1" min="0" />
             </label>
             <label class="field">
-              <span>Property Tax Rate (fallback, %) <input class="assumption-value" data-slider="inTaxRate" type="number" min="0" max="5" step="any" value="1.25" /></span>
-              <input id="inTaxRate" type="range" min="0" max="5" step="1" value="1" />
+              <span>Property Tax Rate (fallback, %) <input class="assumption-value" data-slider="inTaxRate" type="number" min="0" max="5" step="0.25" value="1.25" /></span>
+              <input id="inTaxRate" type="range" min="0" max="5" step="0.25" value="1.25" />
             </label>
             <label class="field">
-              <span>Annual Insurance ($) <input class="assumption-value" data-slider="inInsurance" type="number" min="0" max="10000" step="any" value="1650" /></span>
+              <span>Annual Insurance ($) <input class="assumption-value" data-slider="inInsurance" type="number" min="0" max="10000" step="1" value="1650" /></span>
               <input id="inInsurance" type="range" min="0" max="10000" step="1" value="1650" />
             </label>
             <label class="field">
-              <span>Monthly HOA ($) <input class="assumption-value" data-slider="inHoa" type="number" min="0" max="2000" step="any" value="0" /></span>
+              <span>Monthly HOA ($) <input class="assumption-value" data-slider="inHoa" type="number" min="0" max="2000" step="1" value="0" /></span>
               <input id="inHoa" type="range" min="0" max="2000" step="1" value="0" />
             </label>
             <label class="field">
-              <span>Monthly Utilities ($) <input class="assumption-value" data-slider="inUtilities" type="number" min="0" max="1500" step="any" value="0" /></span>
+              <span>Monthly Utilities ($) <input class="assumption-value" data-slider="inUtilities" type="number" min="0" max="1500" step="1" value="0" /></span>
               <input id="inUtilities" type="range" min="0" max="1500" step="1" value="0" />
             </label>
             <label class="field">
-              <span>Vacancy Reserve (%) <input class="assumption-value" data-slider="inVacancy" type="number" min="0" max="40" step="any" value="6" /></span>
-              <input id="inVacancy" type="range" min="0" max="40" step="1" value="6" />
+              <span>Vacancy Reserve (%) <input class="assumption-value" data-slider="inVacancy" type="number" min="0" max="40" step="0.25" value="6" /></span>
+              <input id="inVacancy" type="range" min="0" max="40" step="0.25" value="6" />
             </label>
             <label class="field">
-              <span>Maintenance (%) <input class="assumption-value" data-slider="inMaint" type="number" min="0" max="30" step="any" value="6" /></span>
-              <input id="inMaint" type="range" min="0" max="30" step="1" value="6" />
+              <span>Maintenance (%) <input class="assumption-value" data-slider="inMaint" type="number" min="0" max="30" step="0.25" value="6" /></span>
+              <input id="inMaint" type="range" min="0" max="30" step="0.25" value="6" />
             </label>
             <label class="field">
-              <span>CapEx Reserve (%) <input class="assumption-value" data-slider="inCapex" type="number" min="0" max="30" step="any" value="6" /></span>
-              <input id="inCapex" type="range" min="0" max="30" step="1" value="6" />
+              <span>CapEx Reserve (%) <input class="assumption-value" data-slider="inCapex" type="number" min="0" max="30" step="0.25" value="6" /></span>
+              <input id="inCapex" type="range" min="0" max="30" step="0.25" value="6" />
             </label>
             <label class="field">
-              <span>Property Mgmt (%) <input class="assumption-value" data-slider="inMgmt" type="number" min="0" max="25" step="any" value="0" /></span>
-              <input id="inMgmt" type="range" min="0" max="25" step="1" value="0" />
+              <span>Property Mgmt (%) <input class="assumption-value" data-slider="inMgmt" type="number" min="0" max="25" step="0.25" value="0" /></span>
+              <input id="inMgmt" type="range" min="0" max="25" step="0.25" value="0" />
             </label>
             <label class="field">
-              <span>Selling Costs (%) <input class="assumption-value" data-slider="inSellingCosts" type="number" min="0" max="15" step="any" value="6" /></span>
-              <input id="inSellingCosts" type="range" min="0" max="15" step="1" value="6" />
+              <span>Selling Costs (%) <input class="assumption-value" data-slider="inSellingCosts" type="number" min="0" max="15" step="0.25" value="6" /></span>
+              <input id="inSellingCosts" type="range" min="0" max="15" step="0.25" value="6" />
             </label>
             <label class="field">
-              <span>Target CoC (%) <input class="assumption-value" data-slider="inTargetCoc" type="number" min="0" max="30" step="any" value="8" /></span>
-              <input id="inTargetCoc" type="range" min="0" max="30" step="1" value="8" />
+              <span>Target CoC (%) <input class="assumption-value" data-slider="inTargetCoc" type="number" min="0" max="30" step="0.25" value="8" /></span>
+              <input id="inTargetCoc" type="range" min="0" max="30" step="0.25" value="8" />
             </label>
             <label class="field">
-              <span>Target DSCR (x) <input class="assumption-value" data-slider="inTargetDscr" type="number" min="0.8" max="2.5" step="any" value="1.25" /></span>
-              <input id="inTargetDscr" type="range" min="0.8" max="2.5" step="1" value="1.8" />
+              <span>Target DSCR (x) <input class="assumption-value" data-slider="inTargetDscr" type="number" min="0.8" max="2.5" step="0.05" value="1.25" /></span>
+              <input id="inTargetDscr" type="range" min="0.8" max="2.5" step="0.05" value="1.25" />
             </label>
           </div>
         </div>
@@ -456,9 +456,9 @@
             <p class="card-sub">Models rent compounding, expense inflation, loan paydown, appreciation, and selling costs.</p>
           </div>
           <div class="inline-ctrls">
-            <label><span>Appreciation % <input class="assumption-value" data-slider="inApprec" type="number" min="-5" max="15" step="any" value="3.2" /></span><input id="inApprec" type="range" min="-5" max="15" step="1" value="3" /></label>
-            <label><span>Rent Growth % <input class="assumption-value" data-slider="inRentGrowth" type="number" min="-5" max="15" step="any" value="3" /></span><input id="inRentGrowth" type="range" min="-5" max="15" step="1" value="3" /></label>
-            <label><span>Expense Growth % <input class="assumption-value" data-slider="inExpGrowth" type="number" min="0" max="12" step="any" value="2.5" /></span><input id="inExpGrowth" type="range" min="0" max="12" step="1" value="3" /></label>
+            <label><span>Appreciation % <input class="assumption-value" data-slider="inApprec" type="number" min="-5" max="15" step="0.25" value="3.25" /></span><input id="inApprec" type="range" min="-5" max="15" step="0.25" value="3.25" /></label>
+            <label><span>Rent Growth % <input class="assumption-value" data-slider="inRentGrowth" type="number" min="-5" max="15" step="0.25" value="3" /></span><input id="inRentGrowth" type="range" min="-5" max="15" step="0.25" value="3" /></label>
+            <label><span>Expense Growth % <input class="assumption-value" data-slider="inExpGrowth" type="number" min="0" max="12" step="0.25" value="2.5" /></span><input id="inExpGrowth" type="range" min="0" max="12" step="0.25" value="2.5" /></label>
           </div>
         </div>
         <div class="proj-layout">
