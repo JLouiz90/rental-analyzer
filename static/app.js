@@ -567,19 +567,26 @@
     const tbody = $("compsTbody");
     if (!comps.length) {
       const s = state.report?.subject || {};
+      const publicDemo = state.settings?.public_demo_mode === true;
       const q = encodeURIComponent(s.formatted_address || s.address || "");
       const area = encodeURIComponent([s.city, s.state, s.zip_code].filter(Boolean).join(" ") || s.address || "");
       const zipQ = encodeURIComponent(s.zip_code || s.city || s.address || "");
+      const connectButton = publicDemo
+        ? ""
+        : `<button type="button" class="btn btn-sm btn-primary" id="emptyConnectBtn">Connect RentCast Key</button>`;
+      const compGuidance = publicDemo
+        ? "No live rental comps were returned for this address and search window. Try a wider Max Radius or add/import comps below. No comps are fabricated."
+        : `No live comps were returned. Connect a RentCast API key in Settings or look up active rentals nearby and add/paste them below.`;
       tbody.innerHTML = `
         <tr>
           <td colspan="13" style="padding:26px 20px;">
             <div style="max-width:760px;margin:0 auto;text-align:center;">
               <div style="font-weight:800;font-size:15px;margin-bottom:6px;">No Direct Comps Loaded Yet (Zero Fake Data Shown)</div>
               <p class="card-sub" style="margin-bottom:14px;">
-                To analyze <strong>${escapeHtml(s.formatted_address || s.address)}</strong> accurately, connect a free-tier <strong>RentCast API key</strong> in Settings (50 free calls/mo, no credit card) — or look up active rentals nearby and add/paste them below.
+                ${escapeHtml(compGuidance)}
               </p>
               <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px;">
-                <button type="button" class="btn btn-sm btn-primary" id="emptyConnectBtn">Connect RentCast Key</button>
+                ${connectButton}
                 <button type="button" class="btn btn-sm btn-outline" id="emptyAddCompBtn">+ Add Direct Comp</button>
                 <button type="button" class="btn btn-sm btn-outline" id="emptyImportCsvBtn">Paste / Import CSV</button>
                 <button type="button" class="btn btn-sm btn-outline" id="emptyEditSpecsBtn">Edit Real Specs (Beds/Baths/SqFt)</button>
@@ -756,7 +763,8 @@
     const zipMedRent = state.report?.subject?.zip_median_rent || null;
     const medRent = mkt.median_gross_rent || zipMedRent;
     $("marketGeoLabel").textContent = mkt.geography_name || (zipMedRent ? `ZIP ${state.report?.subject?.zip_code || ""} Benchmark` : "Neighborhood demographics");
-    $("marketSourcePill").textContent = mkt.source === "us_census_acs" ? (mkt.data_year || "US Census ACS") : (zipMedRent ? "Realtor/HomeHarvest ZIP" : "Pending Census");
+    $("marketSourcePill").textContent = mkt.source === "us_census_acs" ? (mkt.data_year || "US Census ACS") : (zipMedRent ? "Realtor/HomeHarvest ZIP" : "Census Unavailable");
+    $("marketSourcePill").title = mkt.notes || "";
     $("marketSourcePill").className = `pill ${(mkt.source === "us_census_acs" || zipMedRent) ? "pill-green" : "pill-amber"}`;
 
     const stats = [
