@@ -283,7 +283,37 @@ def _hh_nested(row: dict[str, Any], path: tuple[str, ...]) -> Any:
     return _clean_val(value)
 
 
+def _hh_unit_total(row: dict[str, Any], field: str) -> Optional[float]:
+    units = _clean_val(row.get("units"))
+    if not isinstance(units, list) or not units:
+        return None
+
+    total = 0.0
+    for unit in units:
+        if not isinstance(unit, dict):
+            return None
+        description = _clean_val(unit.get("description"))
+        if not isinstance(description, dict):
+            return None
+        value = _clean_val(description.get(field))
+        if value is None:
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if number < 0 or math.isnan(number) or math.isinf(number):
+            return None
+        total += number
+    return total
+
+
 def _hh_value(row: dict[str, Any], key: str) -> Any:
+    if key == "beds":
+        unit_beds = _hh_unit_total(row, "beds")
+        if unit_beds is not None:
+            return unit_beds
+
     value = _clean_val(row.get(key))
     if value is not None:
         return value
@@ -422,12 +452,21 @@ def _df_to_records(df: Any) -> list[dict[str, Any]]:
         return []
 
 
-def _total_baths(row: dict[str, Any], fallback: float = 2.0) -> float:
+def _hh_total_baths(row: dict[str, Any]) -> Optional[float]:
+    unit_baths = _hh_unit_total(row, "baths")
+    if unit_baths is not None:
+        return round(unit_baths, 1)
+
     full = _hh_float(row, "full_baths")
     half = _hh_float(row, "half_baths") or 0.0
     if full is None:
-        return fallback
+        return None
     return round(full + 0.5 * half, 1)
+
+
+def _total_baths(row: dict[str, Any], fallback: float = 2.0) -> float:
+    total = _hh_total_baths(row)
+    return total if total is not None else fallback
 
 
 def _norm_street_key(addr: str) -> str:
@@ -536,6 +575,8 @@ def fetch_homeharvest_bundle(
     sr = subj_row or {}
     list_price = _hh_float(sr, "list_price")
     est_value = _hh_float(sr, "estimated_value")
+    subject_beds = _hh_float(sr, "beds")
+    subject_baths = _hh_total_baths(sr)
     raw_status = _hh_str(sr, "status")
     last_sold_price = _hh_float(sr, "last_sold_price") or _hh_float(sr, "sold_price")
     last_sold_date_raw = _hh_str(sr, "last_sold_date")
@@ -554,6 +595,15 @@ def fetch_homeharvest_bundle(
     # Use active list_price as default purchase price when listed for sale, else est_value
     default_price = list_price if (raw_status.upper() in ("FOR_SALE", "PENDING") and list_price) else (est_value or list_price)
 
+    has_bed_count = subject_beds is not None or ov.get("bedrooms") is not None
+    has_bath_count = subject_baths is not None or ov.get("bathrooms") is not None
+    if subj_row and subject_beds is not None and subject_baths is not None:
+        subject_source = "homeharvest_live"
+    elif has_bed_count and has_bath_count:
+        subject_source = "user_entered"
+    else:
+        subject_source = "manual_input_needed"
+
     subject = SubjectProperty(
         address=address,
         formatted_address=_hh_str(sr, "formatted_address") or address,
@@ -564,8 +614,16 @@ def fetch_homeharvest_bundle(
         latitude=_hh_float(sr, "latitude"),
         longitude=_hh_float(sr, "longitude"),
         property_type=normalize_property_type(ov.get("property_type") or _hh_style_to_type(_hh_str(sr, "style"))),
-        bedrooms=float(ov["bedrooms"]) if ov.get("bedrooms") is not None else (_hh_float(sr, "beds") or 3.0),
-        bathrooms=float(ov["bathrooms"]) if ov.get("bathrooms") is not None else _total_baths(sr, 2.0),
+        bedrooms=(
+            float(ov["bedrooms"])
+            if ov.get("bedrooms") is not None
+            else (subject_beds if subject_beds is not None else 3.0)
+        ),
+        bathrooms=(
+            float(ov["bathrooms"])
+            if ov.get("bathrooms") is not None
+            else (subject_baths if subject_baths is not None else 2.0)
+        ),
         square_footage=float(ov["square_footage"]) if ov.get("square_footage") is not None else (_hh_float(sr, "sqft") or 1500.0),
         lot_size=_hh_float(sr, "lot_sqft"),
         year_built=int(ov["year_built"]) if ov.get("year_built") is not None else (int(_hh_float(sr, "year_built")) if _hh_float(sr, "year_built") else None),
@@ -585,7 +643,7 @@ def fetch_homeharvest_bundle(
         mls_id=_hh_str(sr, "mls_id") or None,
         zip_median_rent=_hh_float(sr, "zip_median_rent"),
         neighborhood_median_rent=_hh_float(sr, "neighborhood_median_rent"),
-        source="homeharvest_live" if subj_row else "manual_input_needed",
+        source=subject_source,
     )
 
     # Parse direct rental comps

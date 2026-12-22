@@ -497,8 +497,8 @@
           <label class="field span-2"><span>Address / Listing Name</span><input name="address" required placeholder="e.g. 5518 Meadow Way" /></label>
           <label class="field"><span>Monthly Rent ($)</span><input name="rent" type="number" required min="200" step="10" placeholder="1850" /></label>
           <label class="field"><span>Distance (miles)</span><input name="distance_miles" type="number" step="0.05" min="0" value="0.4" /></label>
-          <label class="field"><span>Bedrooms</span><input name="bedrooms" type="number" step="1" min="0" value="3" /></label>
-          <label class="field"><span>Bathrooms</span><input name="bathrooms" type="number" step="0.5" min="0.5" value="2" /></label>
+          <label class="field"><span>Bedrooms (total)</span><input name="bedrooms" type="number" step="1" min="0" value="3" /></label>
+          <label class="field"><span>Bathrooms (total)</span><input name="bathrooms" type="number" step="0.1" min="0" value="2" /></label>
           <label class="field"><span>Square Footage</span><input name="square_footage" type="number" step="10" min="200" value="1450" /></label>
           <label class="field"><span>Property Type</span>
             <select name="property_type">
@@ -565,6 +565,7 @@
         <button type="button" class="btn-close" data-close>&times;</button>
       </div>
       <form id="editSubjectForm" class="modal-body">
+        <p class="card-sub">For multi-unit properties, enter total bedrooms and bathrooms across all units. If the provider doesn’t include unit details, verify and edit these totals.</p>
         <div class="input-grid">
           <label class="field"><span>Property Type</span>
             <select name="property_type">
@@ -577,9 +578,9 @@
             </select>
           </label>
           <label class="field"><span>Year Built</span><input name="year_built" type="number" min="1800" max="2030" /></label>
-          <label class="field"><span>Bedrooms</span><input name="bedrooms" type="number" step="1" min="0" /></label>
-          <label class="field"><span>Bathrooms</span><input name="bathrooms" type="number" step="0.5" min="0.5" /></label>
-          <label class="field"><span>Square Footage</span><input name="square_footage" type="number" step="10" min="200" /></label>
+          <label class="field"><span>Total Bedrooms</span><input name="bedrooms" type="number" step="1" min="0" /></label>
+          <label class="field"><span>Total Bathrooms</span><input name="bathrooms" type="number" step="0.1" min="0" /></label>
+          <label class="field"><span>Square Footage</span><input name="square_footage" type="number" step="1" min="200" /></label>
           <label class="field"><span>Estimated Value ($)</span><input name="estimated_value" type="number" step="1000" min="0" /></label>
         </div>
         <div class="modal-foot">

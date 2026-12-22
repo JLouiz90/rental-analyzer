@@ -47,6 +47,7 @@ class SubjectProperty:
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     property_type: str = "Single Family"
+    # Multi-unit values represent the total across units when unit details are available.
     bedrooms: float = 3.0
     bathrooms: float = 2.0
     square_footage: float = 1500.0
@@ -80,6 +81,7 @@ class RentalComp:
     id: str
     address: str
     rent: float
+    # Multi-unit values represent the total across units when unit details are available.
     bedrooms: float
     bathrooms: float
     square_footage: float

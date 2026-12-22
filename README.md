@@ -54,6 +54,7 @@ python cli.py "123 Main St, Columbus, OH 43202" --comps-csv my_comps.csv
 Every comparable rental is evaluated with:
 - **Similarity Score (0–100%):** Weighted by distance (exponential decay), bedroom match, bathroom match, square footage match, property type match, listing recency, and year built (blended with RentCast's correlation score when live).
 - **Transparent Dollar Adjustments:** Each comp is normalized to the subject property using market-scaled (and editable) adjustments for **beds, baths, sq ft, property type, and age**, capped at ±35% of listed rent.
+- For multi-unit listings, bedroom and bathroom totals are summed across units when the provider supplies unit-level details. Missing totals are flagged for manual verification rather than presented as provider data.
 - **Outlier Detection:** IQR/median fence automatically flags extreme high/low outliers without deleting them (you can toggle any comp in or out).
 - **Confidence Score (0–100):** Reflects active sample size, average similarity, average distance, pricing dispersion, and recency.
 - **Target Rent:** 75% similarity²-weighted adjusted rent + 25% median adjusted rent, alongside Conservative (P25) and Optimistic (P75) sensitivity bands.

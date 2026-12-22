@@ -351,10 +351,12 @@
       report.data_mode === "manual_only" ? "Manual Entry · No Fake Data" :
       report.data_mode === "census_plus_sample" ? "DEMO: Live Census + Sample Comps" : "DEMO: Sample Data";
     $("heroAddress").textContent = s.formatted_address || s.address;
-    const isUnverifiedSpecs = s.source === "manual_input_needed";
+    const specsStatus = s.source === "manual_input_needed"
+      ? " (bed/bath totals unverified — edit!)"
+      : s.source === "user_entered" ? " (user-entered)" : "";
     $("heroSpecs").textContent = [
       s.property_type,
-      `${s.bedrooms} bd / ${s.bathrooms} ba${isUnverifiedSpecs ? " (placeholder — edit!)" : ""}`,
+      `${s.bedrooms} bd / ${s.bathrooms} ba${specsStatus}`,
       `${Number(s.square_footage || 0).toLocaleString()} sq ft`,
       s.year_built ? `Built ${s.year_built}` : null,
       s.list_price ? `List ${fmtMoney(s.list_price)}${s.listing_status ? ` (${s.listing_status})` : ""}` : null,

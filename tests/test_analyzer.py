@@ -65,7 +65,7 @@ class TestHomeHarvestProvider(unittest.TestCase):
             all(call.kwargs["return_type"] == "raw" for call in fake_scrape_property.call_args_list)
         )
 
-    def test_maps_nested_raw_listing_fields(self) -> None:
+    def test_maps_nested_raw_listing_fields_and_sums_unit_counts(self) -> None:
         subject_record = {
             "property_id": "subject-1",
             "status": "FOR_SALE",
@@ -82,11 +82,15 @@ class TestHomeHarvestProvider(unittest.TestCase):
                     "coordinate": {"lat": 29.4648, "lon": -98.3627},
                 },
             },
+            "units": [
+                {"description": {"beds": 2, "baths": 1.5}},
+                {"description": {"beds": 1, "baths": 1.0}},
+            ],
             "description": {
                 "type": "SINGLE_FAMILY",
-                "beds": 3,
-                "baths_full": 2,
-                "baths_half": 1,
+                "beds": 2,
+                "baths_full": 1,
+                "baths_half": 0,
                 "sqft": 1500,
                 "year_built": 2000,
             },
@@ -107,10 +111,14 @@ class TestHomeHarvestProvider(unittest.TestCase):
                     "coordinate": {"lat": 29.4700, "lon": -98.3600},
                 },
             },
+            "units": [
+                {"description": {"beds": 1, "baths": 1.0}},
+                {"description": {"beds": 2, "baths": 1.0}},
+            ],
             "description": {
                 "type": "SINGLE_FAMILY",
-                "beds": 3,
-                "baths_full": 2,
+                "beds": 2,
+                "baths_full": 1,
                 "baths_half": 0,
                 "sqft": 1450,
                 "year_built": 2001,
@@ -146,6 +154,39 @@ class TestHomeHarvestProvider(unittest.TestCase):
         self.assertEqual((comp.bedrooms, comp.bathrooms, comp.square_footage), (3.0, 2.0, 1450.0))
         self.assertGreater(comp.distance_miles, 0)
         self.assertEqual(comp.property_url, "https://listings.example.test/rental")
+
+    def test_marks_missing_multiunit_counts_for_manual_verification(self) -> None:
+        record = {
+            "property_id": "multifamily-1",
+            "description": {
+                "type": "MULTI_FAMILY",
+                "beds": None,
+                "baths_full": None,
+                "baths_half": None,
+            },
+            "units": None,
+        }
+
+        def scrape_records(location: str, listing_type: str | None = None, **kwargs: object) -> list[dict[str, object]]:
+            return [record] if listing_type is None else []
+
+        fake_homeharvest = mock.Mock(scrape_property=mock.Mock(side_effect=scrape_records))
+        with (
+            mock.patch.dict(sys.modules, {"homeharvest": fake_homeharvest}),
+            mock.patch("analyzer.providers.get_cached", return_value=None),
+            mock.patch("analyzer.providers.set_cached"),
+        ):
+            result = fetch_homeharvest_bundle("145 Walnut St, Corning, NY 14830")
+            corrected_result = fetch_homeharvest_bundle(
+                "145 Walnut St, Corning, NY 14830",
+                overrides={"bedrooms": 4, "bathrooms": 3.5},
+            )
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["subject"].source, "manual_input_needed")
+        self.assertEqual(corrected_result["subject"].bedrooms, 4)
+        self.assertEqual(corrected_result["subject"].bathrooms, 3.5)
+        self.assertEqual(corrected_result["subject"].source, "user_entered")
 
 
 class TestCensusProvider(unittest.TestCase):
