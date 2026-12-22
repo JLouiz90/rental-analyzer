@@ -43,7 +43,7 @@ class TestHomeHarvestProvider(unittest.TestCase):
             "sqft": 1500,
             "estimated_value": 235000,
             "list_price": 235000,
-            "primary_photo": photo_url,
+            "primary_photo": {"href": photo_url},
         }
 
         def scrape_records(location: str, listing_type: str | None = None, **kwargs: object) -> list[dict[str, object]]:

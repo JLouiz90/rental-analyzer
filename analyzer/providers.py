@@ -275,6 +275,17 @@ def _hh_str(row: dict[str, Any], key: str) -> str:
     return str(v).strip() if v is not None else ""
 
 
+def _hh_photo(row: dict[str, Any]) -> Optional[str]:
+    photo = _clean_val(row.get("primary_photo"))
+    if isinstance(photo, dict):
+        photo = photo.get("href") or photo.get("url")
+    if isinstance(photo, str):
+        photo = photo.strip()
+        if photo.startswith(("http://", "https://")):
+            return photo
+    return None
+
+
 def _hh_style_to_type(style: str) -> str:
     s = (style or "").strip().upper()
     mapping = {
@@ -479,7 +490,7 @@ def fetch_homeharvest_bundle(
         hoa_fee=hoa_fee,
         monthly_insurance=monthly_ins,
         property_url=_hh_str(sr, "property_url") or None,
-        primary_photo=_hh_str(sr, "primary_photo") or None,
+        primary_photo=_hh_photo(sr),
         mls_id=_hh_str(sr, "mls_id") or None,
         zip_median_rent=_hh_float(sr, "zip_median_rent"),
         neighborhood_median_rent=_hh_float(sr, "neighborhood_median_rent"),
