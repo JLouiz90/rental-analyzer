@@ -68,7 +68,7 @@ class TestHomeHarvestProvider(unittest.TestCase):
     def test_maps_nested_raw_listing_fields_and_sums_unit_counts(self) -> None:
         subject_record = {
             "property_id": "subject-1",
-            "status": "FOR_SALE",
+            "status": "OFF_MARKET",
             "list_price": 245000,
             "href": "https://listings.example.test/subject",
             "primary_photo": {"href": "https://images.example.test/subject.jpg"},
@@ -139,6 +139,10 @@ class TestHomeHarvestProvider(unittest.TestCase):
             mock.patch("analyzer.providers.set_cached"),
         ):
             result = fetch_homeharvest_bundle("100 Main St, San Antonio, TX 78244")
+            overridden_result = fetch_homeharvest_bundle(
+                "100 Main St, San Antonio, TX 78244",
+                overrides={"purchase_price": 260000},
+            )
 
         self.assertTrue(result["ok"])
         subject = result["subject"]
@@ -147,7 +151,18 @@ class TestHomeHarvestProvider(unittest.TestCase):
         self.assertEqual((subject.latitude, subject.longitude), (29.4648, -98.3627))
         self.assertEqual((subject.bedrooms, subject.bathrooms, subject.square_footage), (3.0, 2.5, 1500.0))
         self.assertEqual(subject.estimated_value, 240000.0)
+        self.assertEqual(subject.purchase_price, 245000.0)
+        self.assertEqual(overridden_result["subject"].purchase_price, 260000.0)
         self.assertEqual(subject.property_url, "https://listings.example.test/subject")
+
+        subject_record["list_price"] = None
+        with (
+            mock.patch.dict(sys.modules, {"homeharvest": fake_homeharvest}),
+            mock.patch("analyzer.providers.get_cached", return_value=None),
+            mock.patch("analyzer.providers.set_cached"),
+        ):
+            no_list_price_result = fetch_homeharvest_bundle("100 Main St, San Antonio, TX 78244")
+        self.assertEqual(no_list_price_result["subject"].purchase_price, 0.0)
 
         comp = result["rental_comps"][0]
         self.assertEqual(comp.address, "200 Oak St, San Antonio, TX 78245")
@@ -313,6 +328,13 @@ class TestFinancials(unittest.TestCase):
         mkt = MarketContext(median_household_income=72000, rental_vacancy_rate_pct=5.2)
         fin = run_financial_analysis(subj, comp_sum, mkt, {"down_payment_pct": 20, "interest_rate_pct": 6.5})
         base = fin["base"]
+        no_price_fin = run_financial_analysis(
+            SubjectProperty(address="No Price", purchase_price=0, estimated_value=220000),
+            comp_sum,
+            mkt,
+            {"down_payment_pct": 20, "interest_rate_pct": 6.5},
+        )
+        self.assertEqual(no_price_fin["base"]["purchase_price"], 0.0)
         self.assertGreater(base["monthly"]["cash_flow"], 0)
         self.assertTrue(base["kpis"]["passes_one_percent"])
         self.assertGreater(base["kpis"]["dscr"], 1.2)

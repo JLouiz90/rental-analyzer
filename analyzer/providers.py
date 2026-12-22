@@ -592,8 +592,7 @@ def fetch_homeharvest_bundle(
 
     hoa_fee = _hh_float(sr, "hoa_fee")
     monthly_ins = _hh_float(sr, "monthly_home_insurance")
-    # Use active list_price as default purchase price when listed for sale, else est_value
-    default_price = list_price if (raw_status.upper() in ("FOR_SALE", "PENDING") and list_price) else (est_value or list_price)
+    default_price = list_price or 0.0
 
     has_bed_count = subject_beds is not None or ov.get("bedrooms") is not None
     has_bath_count = subject_baths is not None or ov.get("bathrooms") is not None

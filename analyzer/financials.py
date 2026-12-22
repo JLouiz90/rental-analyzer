@@ -468,8 +468,12 @@ def run_financial_analysis(
 
     purchase_price = float(
         subject.purchase_price
-        or subject.estimated_value
-        or (market.median_home_value if market.median_home_value else 285000.0)
+        if subject.purchase_price is not None
+        else (
+            subject.list_price
+            if subject.list_price is not None
+            else (subject.estimated_value or market.median_home_value or 285000.0)
+        )
     )
     est_rent = float(comp_summary.get("estimated_rent") or 0.0)
     rent_low = float(comp_summary.get("rent_low") or est_rent * 0.92)

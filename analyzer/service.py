@@ -213,6 +213,8 @@ def analyze_address(
     # Apply any explicit user overrides for subject property
     if ov.get("purchase_price"):
         subject.purchase_price = float(ov["purchase_price"])
+    else:
+        subject.purchase_price = float(subject.list_price or 0.0)
     if ov.get("bedrooms") is not None:
         subject.bedrooms = float(ov["bedrooms"])
     if ov.get("bathrooms") is not None:
