@@ -53,13 +53,14 @@ class TestHomeHarvestProvider(unittest.TestCase):
         fake_homeharvest = mock.Mock(scrape_property=fake_scrape_property)
         with (
             mock.patch.dict(sys.modules, {"homeharvest": fake_homeharvest}),
-            mock.patch("analyzer.providers.get_cached", return_value=None),
+            mock.patch("analyzer.providers.get_cached", return_value=None) as get_cached,
             mock.patch("analyzer.providers.set_cached"),
         ):
             result = fetch_homeharvest_bundle("100 Main St, San Antonio, TX 78244")
 
         self.assertTrue(result["ok"])
         self.assertEqual(result["subject"].primary_photo, photo_url)
+        self.assertTrue(get_cached.call_args.args[1].startswith("v2:"))
         self.assertTrue(
             all(call.kwargs["return_type"] == "raw" for call in fake_scrape_property.call_args_list)
         )

@@ -354,7 +354,7 @@ def fetch_homeharvest_bundle(
     if not is_homeharvest_available():
         return {"ok": False, "errors": ["homeharvest package is not installed in this Python environment."]}
 
-    cache_key = f"{address.strip().lower()}|r={max(2.0, max_radius):.1f}|d={max(180, max_days_old)}"
+    cache_key = f"v2:{address.strip().lower()}|r={max(2.0, max_radius):.1f}|d={max(180, max_days_old)}"
     if not bypass_cache:
         cached = get_cached("homeharvest_bundle", cache_key, max_age_seconds=86400)
         if cached and cached.get("ok"):
