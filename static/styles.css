@@ -313,7 +313,7 @@ html, body {
 .verdict-red { background: var(--red-soft); color: var(--red); border: 1px solid rgba(220,38,38,0.3); }
 
 .hero-address { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.025em; line-height: 1.2; }
-.hero-specs { font-size: 13px; color: var(--text-muted); font-weight: 500; margin-bottom: 10px; }
+.hero-specs { font-size: 13px; color: var(--text-muted); font-weight: 500; margin-top: 8px; }
 .hero-summary { margin: 0 0 14px; font-size: 13.5px; color: var(--text-muted); }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .hero-photo-wrap { margin-top: 12px; }
