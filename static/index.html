@@ -24,12 +24,12 @@
         </div>
       </div>
 
-      <form id="searchForm" class="search-bar" autocomplete="off">
+      <form id="searchForm" class="search-bar" autocomplete="on">
         <div class="search-input-wrap">
           <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <input id="addressInput" type="text" placeholder="Enter street address, city, state ZIP (e.g. 5500 Grand Lake Dr, San Antonio, TX 78244)" />
+          <input id="addressInput" name="address" type="text" autocomplete="street-address" placeholder="Enter street address, city, state ZIP (e.g. 5500 Grand Lake Dr, San Antonio, TX 78244)" />
         </div>
         <div class="search-price-wrap">
           <span class="prefix">$</span>
@@ -108,6 +108,7 @@
           </div>
           <h1 id="heroAddress" class="hero-address">—</h1>
           <p id="heroSummary" class="hero-summary">—</p>
+          <div id="heroSpecs" class="hero-specs">—</div>
           <div class="hero-actions">
             <button id="editSubjectBtn" type="button" class="btn btn-sm btn-outline">Edit Property Specs</button>
             <button id="refreshLiveBtn" type="button" class="btn btn-sm btn-outline">Refresh Live Data</button>
@@ -119,7 +120,6 @@
           <div id="heroPhotoWrap" class="hero-photo-wrap hidden">
             <img id="heroPhoto" alt="Subject property photo" loading="lazy" />
           </div>
-          <div id="heroSpecs" class="hero-specs">—</div>
         </div>
 
         <div class="hero-gauge-col">
@@ -325,7 +325,7 @@
             </label>
             <label class="field">
               <span>Interest Rate (%) <input class="assumption-value" data-slider="inRate" type="number" min="0" max="20" step="any" value="6.75" /></span>
-              <input id="inRate" type="range" min="0" max="20" step="1" value="7" />
+              <input id="inRate" type="range" min="0" max="20" step="0.25" value="6.75" />
             </label>
             <label class="field">
               <span>Loan Term <input class="assumption-value" data-slider="inTerm" type="number" min="10" max="40" step="1" value="30" /></span>

@@ -441,7 +441,9 @@
     $("confFactors").innerHTML = (ca.confidence_factors || []).map((f) => `<span class="conf-chip">${escapeHtml(f)}</span>`).join("");
 
     // Tax source badge
-    $("taxSourceBadge").textContent = fin.tax_source;
+    const taxSourceBadge = $("taxSourceBadge");
+    taxSourceBadge.textContent = fin.tax_source;
+    taxSourceBadge.classList.toggle("hidden", fin.tax_source.startsWith("Estimated"));
 
     renderCompsRadar(s, ca.comps, Number($("ctrlRadius").value || 2.0));
     renderCompsTable(ca.comps);
