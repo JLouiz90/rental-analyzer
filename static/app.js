@@ -13,7 +13,10 @@
   };
   const syncExactValueFromSlider = (id) => {
     const input = exactInputForSlider(id);
-    if (input) input.value = $(id).value;
+    if (input) {
+      const value = $(id).value;
+      input.value = id === "inRate" ? Number(value).toFixed(2) : value;
+    }
   };
 
   let state = {
